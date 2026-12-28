@@ -7,6 +7,7 @@ import { Composer } from '../ui/chat'
 import { PageLoader, useLoad, usePolling } from '../ui/kit'
 import { daysLeft } from './home'
 import { Btn, Log, Scene, Top } from './scene'
+import { toTop } from './shell'
 
 type Case = '' | 'off' | 'slow' | 'pay' | 'write'
 interface Loc {
@@ -32,7 +33,7 @@ export default function LakeHelp() {
   const nodes = useLoad(() => (me?.locations ? get<Loc[]>('/api/locations').catch(() => []) : Promise.resolve([])), [me?.locations])
   usePolling(tickets.refresh, 15000)
   useEffect(() => {
-    window.scrollTo(0, 0) // returns a promise in new browsers: must not become the cleanup
+    toTop()
   }, [at])
   if (cfg.loading && !cfg.data) return <PageLoader />
 

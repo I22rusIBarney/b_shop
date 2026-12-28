@@ -8,7 +8,7 @@ import { haptic } from '../lib/tg'
 import { ErrorBox, PageLoader, Sheet, useAction, useLoad, usePolling } from '../ui/kit'
 import { CabinetBanners } from '../ui/banners'
 import { TrafficSheet } from '../pages/Traffic'
-import { newYear } from './art'
+import { newYear, plain } from './art'
 import { Btn, Huge, Scene, Top, interp, type Marks } from './scene'
 
 export const dayMonth = (d: Date) =>
@@ -20,7 +20,18 @@ export const daysLeft = (iso: string) => {
   return h <= 0 ? 0 : Math.max(1, Math.floor((h + 12) / 24))
 }
 
-const subName = (s: Subscription) => s.plan_name || s.title || 'Подписка'
+const LONG = 1100 // дальше трёх лет дни читаются хуже, чем годы
+
+/** «42 дня», а для подписок на много лет — «33 года». */
+export const days = (n: number) => (n > LONG ? years(n).join(' ') : `${n} ${plural(n, 'день', 'дня', 'дней')}`)
+const years = (n: number): [string, string] => {
+  const y = Math.floor(n / 365.25)
+  return [String(y), plural(y, 'год', 'года', 'лет')]
+}
+/** Крупная цифра и слово под ней. */
+export const bigDays = (n: number): [string, string] => (n > LONG ? years(n) : [String(n), plural(n, 'день', 'дня', 'дней')])
+
+const subName = (s: Subscription) => plain(s.plan_name || s.title || 'Подписка')
 
 /** Уровень воды по дням: месяц стоит под цифрой, три месяца режут её пополам, год закрывает целиком. */
 function waterFor(days: number, m: Marks): number {
@@ -28,7 +39,7 @@ function waterFor(days: number, m: Marks): number {
   const unit = m('unit')!
   const acts = m('acts')!
   const nav = m('nav')!
-  const y = interp(
+  let y = interp(
     [
       [1, nav.top - 8],
       [7, acts.top + acts.height * 0.55],
@@ -40,6 +51,9 @@ function waterFor(days: number, m: Marks): number {
     ],
     days,
   )
+  // Бобр не должен прятаться за баннером: опускаем воду к цифре.
+  const ban = m('ban')
+  if (ban && ban.height > 0 && y < ban.bottom + 98) y = Math.max(ban.bottom + 98, num.top + num.height * 0.3)
   // Не резать водой подписи под цифрой.
   const text = m('till')!
   return y > unit.top - 10 && y < text.bottom + 28 ? unit.top - 10 : y
@@ -136,17 +150,19 @@ export default function LakeHome() {
           {subName(sub)}, ещё {list.length - 1}
         </button>
       )}
-      <CabinetBanners />
+      <div data-m="ban">
+        <CabinetBanners />
+      </div>
       {paid && (
         <div className="lk-note" role="status" style={{ marginTop: 10 }}>
           Оплачено, спасибо
         </div>
       )}
       <div className="lk-push" />
-      <div className="two lead">{over ? 'Подписка закончилась' : isTrial ? 'Пробный доступ, осталось' : plural(left, 'Остался', 'Осталось', 'Осталось')}</div>
-      <Huge>{String(left)}</Huge>
+      <div className="two lead">{over ? 'Подписка закончилась' : isTrial ? 'Пробный доступ, осталось' : left <= LONG ? plural(left, 'Остался', 'Осталось', 'Осталось') : 'Осталось'}</div>
+      <Huge>{bigDays(left)[0]}</Huge>
       <div className="two unit" data-m="unit">
-        {plural(left, 'день', 'дня', 'дней')}
+        {bigDays(left)[1]}
       </div>
       <div className="two sub" data-m="till" style={over ? { maxWidth: '64%' } : undefined}>
         {over ? 'После оплаты всё включится само, настраивать заново не нужно.' : `до ${dayMonth(till)}${isTrial || low ? '' : ` · ${subName(sub)}`}`}

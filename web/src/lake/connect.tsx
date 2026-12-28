@@ -10,7 +10,10 @@ import { ErrorBox, PageLoader, copy, useLoad, useToast } from '../ui/kit'
 import { detect, fromManual, fromRemnawave, type GButton, type GPlatform, type Guide } from '../pages/Install'
 import { deviceArt } from './art'
 import { Btn, Huge, Log, Scene, Top } from './scene'
-import { Deep } from './shell'
+import { Deep, toTop } from './shell'
+
+/** QR помогает только там, где есть камера и браузер. */
+const isPhone = (k: string) => k === 'ios' || k === 'android'
 
 type View = { at: 'device' } | { at: 'share'; key: string } | { at: 'app'; key: string } | { at: 'step'; key: string; app: number; n: number } | { at: 'done' }
 
@@ -49,7 +52,7 @@ export default function LakeConnect() {
     }
   }, [url])
   useEffect(() => {
-    window.scrollTo(0, 0) // returns a promise in new browsers: must not become the cleanup
+    toTop()
   }, [view])
 
   const open = (p: GPlatform) => setView(p.apps.length > 1 ? { at: 'app', key: p.key } : { at: 'step', key: p.key, app: 0, n: 0 })
@@ -101,7 +104,7 @@ export default function LakeConnect() {
           {platforms
             .filter((p) => p !== mine)
             .map((p) => (
-              <Log key={p.key} title={p.name} icon={deviceArt(p.key)} onClick={() => setView({ at: 'share', key: p.key })} />
+              <Log key={p.key} title={p.name} icon={deviceArt(p.key)} onClick={() => (isPhone(p.key) ? setView({ at: 'share', key: p.key }) : open(p))} />
             ))}
         </div>
         <div className="lk-push" />
@@ -136,9 +139,9 @@ export default function LakeConnect() {
         <Top back={() => setView({ at: 'device' })} />
         <h1 className="two" style={{ marginTop: 14 }}>Наведите камеру</h1>
         <p className="two lead" style={{ marginTop: 12 }}>
-          {/tv/i.test(p.key) ? 'Телефоном откроется страница с настройкой, или пройдите шаги для телевизора здесь.' : 'Там откроется страница, где подписка добавляется кнопкой.'}
+          Там откроется страница, где подписка добавляется кнопкой.
         </p>
-        <div className="lk-qr" data-m="qr" style={{ marginTop: 142 }}>{qr && <img src={qr} alt="QR-код для подключения" />}</div>
+        <div className="lk-qr" data-m="qr" style={{ marginTop: 124 }}>{qr && <img src={qr} alt="QR-код для подключения" />}</div>
         <div className="lk-push" />
         <div className="lk-acts">
           <Btn onClick={() => copyLink()}>Скопировать ссылку</Btn>
@@ -169,6 +172,9 @@ export default function LakeConnect() {
   const step = app.steps[view.n]
   const last = view.n >= total - 1
   const to = (n: number) => setView({ ...view, n })
+  // Кнопка «добавить» сработала бы на этом телефоне, поэтому для компьютера и ТВ рядом даём ссылку.
+  const away = p !== mine && !isPhone(p.key)
+  const needLink = away && step?.buttons.some((b) => b.kind === 'add') && !step.buttons.some((b) => b.kind === 'copy')
   const back = () => (view.n > 0 ? to(view.n - 1) : setView(p.apps.length > 1 ? { at: 'app', key: p.key } : { at: 'device' }))
   if (!step) return null
   return (
@@ -183,14 +189,18 @@ export default function LakeConnect() {
       }}
     >
       <Top back={back} />
-      <Huge>{String(view.n + 1)}</Huge>
+      <div className="tight"><Huge>{String(view.n + 1)}</Huge></div>
       <div data-m="text">
         <h1 className="two" style={{ marginTop: 14, fontSize: step.title.length > 34 ? 25 : undefined }}>{step.title}</h1>
         {step.text && <div className="two lead lk-guide" style={{ marginTop: 12 }} dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(step.text) }} />}
         {total > 1 && <div className="two sub">{app.name}, шаг {view.n + 1} из {total}</div>}
+        {away && view.n === 0 && !/tv/i.test(p.key) && (
+          <div className="two sub" style={{ marginTop: 10 }}>Удобнее открыть бота прямо на компьютере: там всё добавится кнопкой.</div>
+        )}
       </div>
-      <div className="lk-push" style={{ minHeight: last ? 24 : 170 }} />
+      <div className="lk-push" style={{ minHeight: last ? 24 : 140 }} />
       <div className="lk-acts" data-m="acts">
+        {needLink && <Btn onClick={() => copyLink()}>Скопировать ссылку подписки</Btn>}
         {step.buttons.map((b, i) => (
           <Btn key={i} onClick={() => press(b)}>{b.label}</Btn>
         ))}

@@ -74,6 +74,7 @@ func (s *Service) Catalog(ctx context.Context, c *store.Customer) ([]CatalogPlan
 		}
 	}
 	dim := s.set().General.DaysInMonth
+	pics := planPictures(plans, dim)
 	out := []CatalogPlan{}
 	for _, p := range plans {
 		if !p.IsActive || p.IsTrial || len(p.Periods) == 0 {
@@ -85,6 +86,7 @@ func (s *Service) Catalog(ctx context.Context, c *store.Customer) ([]CatalogPlan
 		disc, code := s.discountFor(ctx, s.Store.Pool, c, p.ID)
 		cp := s.catalogPlan(*personalPlan(&p, c), disc, dim)
 		cp.PromoCode = code
+		cp.Art = pics[p.ID]
 		out = append(out, cp)
 	}
 	return out, nil

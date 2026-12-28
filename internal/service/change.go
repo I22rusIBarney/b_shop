@@ -160,6 +160,9 @@ func (s *Service) targetProblem(ctx context.Context, c *store.Customer, cur, p *
 		}
 	}
 	if p.RequiredPlanID != nil {
+		if need, err := store.GetPlan(ctx, s.Store.Pool, *p.RequiredPlanID); err == nil {
+			return "доступен только вместе с тарифом «" + need.Name + "»"
+		}
 		return "требуется другой тариф"
 	}
 	return ""
@@ -177,9 +180,10 @@ func (s *Service) ChangeOptions(ctx context.Context, c *store.Customer, subID in
 		return nil, err
 	}
 	days := daysLeft(sub.ExpiresAt)
+	pics := planPictures(plans, dim)
 	info := &ChangeInfo{SubscriptionID: sub.ID, PlanID: cur.ID, PlanName: cur.Name, TrafficLimitGB: cur.TrafficLimitGB,
-		DeviceLimit: cur.DeviceLimit, PricePerMonth: personalPlan(cur, c).MonthlyPrice(dim), DaysLeft: days,
-		DiscountPercent: c.PersonalDiscount, Penalty: s.set().General.PlanChangePenalty, Targets: []ChangeTarget{}, Art: cur.Art}
+		DeviceLimit: cur.DeviceLimit, PricePerMonth: applyDiscount(personalPlan(cur, c).MonthlyPrice(dim), c.PersonalDiscount), DaysLeft: days,
+		DiscountPercent: c.PersonalDiscount, Penalty: s.set().General.PlanChangePenalty, Targets: []ChangeTarget{}, Art: pics[cur.ID]}
 	if info.Blocked, err = s.changeLimitReached(ctx, s.Store.Pool, c.ID); err != nil {
 		return nil, err
 	}
@@ -191,7 +195,7 @@ func (s *Service) ChangeOptions(ctx context.Context, c *store.Customer, subID in
 		}
 		t := ChangeTarget{PlanID: p.ID, Name: p.Name, Description: p.Description, Features: p.Features,
 			TrafficLimitGB: p.TrafficLimitGB, DeviceLimit: p.DeviceLimit,
-			PricePerMonth: applyDiscount(personalPlan(p, c).MonthlyPrice(dim), c.PersonalDiscount), Unavailable: problem, Art: p.Art}
+			PricePerMonth: applyDiscount(personalPlan(p, c).MonthlyPrice(dim), c.PersonalDiscount), Unavailable: problem, Art: pics[p.ID]}
 		if problem == "" {
 			t.Quotes = changeQuotes(personalPlan(cur, c), personalPlan(p, c), days, dim, c.PersonalDiscount, s.set().General.PlanChangePenalty)
 			if len(t.Quotes) == 0 {

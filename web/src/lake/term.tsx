@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { type BuyResult, type CatalogPlan, type Subscription, post } from '../lib/api'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../lib/app'
-import { periodLabel, plural, rub, rubRound } from '../lib/format'
+import { periodLabel, rub, rubRound } from '../lib/format'
 import { haptic } from '../lib/tg'
 import { Sheet, useAction } from '../ui/kit'
 import { followPayment, usePayMethod } from '../ui/pay'
-import { newYear } from './art'
-import { daysLeft, dayMonth } from './home'
+import { newYear, plain } from './art'
+import { bigDays, daysLeft, dayMonth } from './home'
 import { AutoToggle, MethodLink } from './pay'
 import { Btn, Huge, Scene, Top } from './scene'
 
@@ -93,10 +93,10 @@ export function Term({ plan, sub, back }: { plan: CatalogPlan; sub?: Subscriptio
       }}
     >
       <Top back={back} help={false} />
-      <div className="tight"><Huge>{String(shown)}</Huge></div>
-      <div className="two unit">{plural(shown, 'день', 'дня', 'дней')}</div>
+      <div className="tight"><Huge>{bigDays(shown)[0]}</Huge></div>
+      <div className="two unit">{bigDays(shown)[1]}</div>
       <div className="two sub">
-        до {dayMonth(new Date(Math.max(Date.now(), sub ? new Date(sub.expires_at).getTime() : 0) + o.days * DAY))} · {plan.name}
+        до {dayMonth(new Date(Math.max(Date.now(), sub ? new Date(sub.expires_at).getTime() : 0) + o.days * DAY))} · {plain(plan.name)}
       </div>
 
       <div className="lk-scale" data-m="scale" ref={scale}>

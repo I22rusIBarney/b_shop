@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { get, post, type BuyResult, type CatalogPlan, type ChangeInfo, type ChangeQuote, type Gift, type Subscription } from '../lib/api'
 import { useApp } from '../lib/app'
@@ -8,13 +8,13 @@ import { ErrorBox, PageLoader, Sheet, copy, useAction, useLoad, usePolling, useT
 import { followPayment, usePayMethod } from '../ui/pay'
 import Buy from '../pages/Buy'
 import { giftLink } from '../pages/Gifts'
-import { art, monthly, planArt } from './art'
+import { art, monthly, plain } from './art'
+import { days } from './home'
 import { MethodLink } from './pay'
 import { Btn, Huge, Scene, Top, type Marks } from './scene'
 import { Term } from './term'
 import { Deep } from './shell'
 
-const days = (n: number) => `${n} ${plural(n, 'день', 'дня', 'дней')}`
 const devs = (n: number) => (n > 0 ? plural(n, 'устройство', 'устройства', 'устройств') : 'устройств без лимита')
 const num = (n: number) => (n > 0 ? String(n) : '∞')
 const traffic = (gb: number) => (gb > 0 ? `${gb} ГБ в месяц` : 'Трафик без ограничений')
@@ -27,8 +27,14 @@ export interface TileItem {
 }
 
 export function Tiles({ items, value, onPick }: { items: TileItem[]; value: number; onPick: (id: number) => void }) {
+  // Выбранный тариф может стоять за краем ленты.
+  const row = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const on = row.current?.querySelector<HTMLElement>('.on')
+    if (row.current && on) row.current.scrollLeft = on.offsetLeft - (row.current.clientWidth - on.offsetWidth) / 2
+  }, [])
   return (
-    <div className="lk-tiles" role="radiogroup" aria-label="Тариф">
+    <div className="lk-tiles" role="radiogroup" aria-label="Тариф" ref={row}>
       {items.map((x) => (
         <button
           key={x.id}
@@ -105,11 +111,11 @@ export default function LakeBuy() {
 
   const prices = plans.map(monthly)
   const price = monthly(plan)
-  const pic = (p: CatalogPlan) => planArt({ art: p.art, price: monthly(p) }, prices)
+  const pic = (p: CatalogPlan) => p.art || 'float'
   return (
     <Scene pet={pic(plan)} level={(m) => levelByPrice(m, price, prices)}>
       <Top back={() => nav(-1)} />
-      <h1 className="two">{plan.name}</h1>
+      <h1 className="two">{plain(plan.name)}</h1>
       <div className="two sub">
         {rubRound(price)} в месяц{plan.discount_percent > 0 ? `, скидка ${plan.discount_percent}% уже внутри` : ''}
       </div>
@@ -123,7 +129,7 @@ export default function LakeBuy() {
           Что входит
         </button>
       )}
-      <div className="lk-push" style={{ minHeight: 90 }} />
+      <div className="lk-push" style={{ minHeight: 48 }} />
       <div data-m="tiles" style={{ marginBottom: 16 }}>
         {me?.invitation && (
           <p className="under" style={{ marginBottom: 8, fontWeight: 600 }}>
@@ -134,7 +140,7 @@ export default function LakeBuy() {
       </div>
       <Btn onClick={() => setTerm(true)}>Выбрать срок</Btn>
 
-      <Sheet open={info} onClose={() => setInfo(false)} title={plan.name}>
+      <Sheet open={info} onClose={() => setInfo(false)} title={plain(plan.name)}>
         <PlanText p={plan} />
       </Sheet>
     </Scene>
@@ -170,7 +176,6 @@ function GiftBuy({ plans, plan, onPick }: { plans: CatalogPlan[]; plan: CatalogP
   const offers = [...cur.offers].sort((a, b) => a.days - b.days)
   const o = offers.find((x) => x.days === months) || offers.find((x) => x.is_best) || offers[0]
   const i = offers.indexOf(o)
-  const prices = list.map(monthly)
   const label = periodLabel(o.unit, o.amount)
   const big = o.unit === 'month' && o.amount === 12 ? '12' : String(o.amount)
   const unit = o.unit === 'month' ? plural(o.amount, 'месяц', 'месяца', 'месяцев') : label.replace(/^\d+ /, '')
@@ -195,13 +200,13 @@ function GiftBuy({ plans, plan, onPick }: { plans: CatalogPlan[]; plan: CatalogP
       <Top back={() => nav(-1)} />
       <h1 className="two">В подарок</h1>
       <div className="two sub">
-        {cur.name}, {cur.device_limit > 0 ? cur.device_limit : ''} {devs(cur.device_limit)}
+        {plain(cur.name)}, {cur.device_limit > 0 ? cur.device_limit : ''} {devs(cur.device_limit)}
       </div>
       <Huge>{big}</Huge>
       <div className="two unit" data-m="unit">{unit}</div>
       <div className="lk-push" style={{ minHeight: 84 }} />
       <div data-m="tiles" style={{ display: 'grid', gap: 6, marginBottom: 10 }}>
-        <Tiles items={list.map((p) => ({ id: p.id, name: p.name, n: p.device_limit, pic: planArt({ art: p.art, price: monthly(p) }, prices) }))} value={cur.id} onPick={onPick} />
+        <Tiles items={list.map((p) => ({ id: p.id, name: p.name, n: p.device_limit, pic: p.art || 'float' }))} value={cur.id} onPick={onPick} />
         <div className="lk-tiles" role="radiogroup" aria-label="Срок">
           {offers.map((x) => (
             <button key={x.period_id} type="button" role="radio" aria-checked={x === o} className={x === o ? 'lk-tile text on' : 'lk-tile text'} onClick={() => setMonths(x.days)}>
@@ -240,7 +245,7 @@ export function GiftReady() {
       <Top back="/profile" />
       <h1 className="two">Подарок готов</h1>
       <p className="two lead" style={{ marginTop: 14 }}>
-        {g.title}, {days(g.days)}. Дни начнутся, когда друг примет подарок по ссылке.
+        {plain(g.title)}, {days(g.days)}. Дни начнутся, когда друг примет подарок по ссылке.
       </p>
       <div className="lk-push" style={{ flexGrow: 0.4, minHeight: 150 }} />
       <div data-m="code" className="under">
@@ -285,7 +290,7 @@ export function LakeChange() {
   ].sort((a, b) => a.price - b.price)
   const prices = rows.map((r) => r.price)
   const cur = rows.find((r) => r.id === (pick || d.plan_id)) || rows[0]
-  const pic = (r: Row) => planArt({ art: r.art, price: r.price }, prices)
+  const pic = (r: Row) => r.art || 'float'
   const up = cur.quotes.find((q) => q.mode === 'upgrade')
   const free = cur.quotes.find((q) => q.mode !== 'upgrade')
   const stop = cur.stop || (!cur.mine ? d.blocked : '')
@@ -299,18 +304,18 @@ export function LakeChange() {
   return (
     <Scene pet={pic(cur)} level={(m) => levelByPrice(m, cur.price, prices)}>
       <Top back="/" />
-      <h1 className="two">{cur.name}</h1>
+      <h1 className="two">{plain(cur.name)}</h1>
       <div className="two sub">{rubRound(cur.price)} в месяц</div>
       <Huge>{num(cur.n)}</Huge>
       <div className="two unit" data-m="unit">{devs(cur.n)}</div>
       <div className="two sub" data-m="note">
-        {cur.mine ? `Ваш тариф, осталось ${days(d.days_left)}` : stop || traffic(cur.gb)}
+        {cur.mine ? `Ваш тариф, осталось ${days(d.days_left)}` : stop ? stop[0].toUpperCase() + stop.slice(1) : traffic(cur.gb)}
       </div>
-      <div className="lk-push" style={{ minHeight: 90 }} />
+      <div className="lk-push" style={{ minHeight: 48 }} />
       <div data-m="tiles" style={{ marginBottom: 16 }}>
         <Tiles items={rows.map((r) => ({ id: r.id, name: r.name, n: r.n, pic: pic(r) }))} value={cur.id} onPick={setPick} />
       </div>
-      <div className="lk-acts" style={{ minHeight: 126, justifyContent: 'flex-end' }}>
+      <div className="lk-acts">
         {cur.mine ? (
           <>
             <Btn to={`/buy?sub=${id}&plan=${d.plan_id}`}>Продлить этот тариф</Btn>
@@ -332,7 +337,7 @@ export function LakeChange() {
         )}
       </div>
 
-      <Sheet open={!!ask} onClose={() => setAsk(null)} title={`Перейти на «${cur.name}»?`}>
+      <Sheet open={!!ask} onClose={() => setAsk(null)} title={`Перейти на «${plain(cur.name)}»?`}>
         {ask && (
           <div style={{ display: 'grid', gap: 14 }}>
             <p>

@@ -12,17 +12,16 @@ export const planArts: [string, string][] = [
   ['empire', 'Король в короне'],
   ['happy', 'Довольный'],
   ['gift', 'С подарком'],
+  ['green', 'Зелёный капюшон'],
+  ['pink', 'Розовый капюшон'],
+  ['blue', 'Синий капюшон'],
+  ['red', 'Красный капюшон'],
+  ['white', 'Белый капюшон'],
 ]
 
-const ladder = ['float', 'baby', 'premium', 'max', 'empire']
-
-/** Picture of a plan: the one picked in the admin, else by its place in the price ladder. */
-export function planArt(p: { art?: string; price: number }, prices: number[]): string {
-  if (p.art) return p.art
-  const sorted = [...new Set(prices)].sort((a, b) => a - b)
-  const i = Math.max(0, sorted.indexOf(p.price))
-  if (sorted.length >= ladder.length) return ladder[Math.round((i / Math.max(1, sorted.length - 1)) * (ladder.length - 1))]
-  return ladder[ladder.length - sorted.length + i]
+/** Название без эмодзи: крупный двухцветный шрифт превращает их в силуэты. */
+export function plain(name: string): string {
+  return name.replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\uFE0F\u200D\u20E3]/gu, '').replace(/\s+/g, ' ').trim() || name
 }
 
 /** Regular price per month: the one-month offer when there is one. */

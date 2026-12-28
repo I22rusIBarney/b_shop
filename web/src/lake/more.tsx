@@ -35,6 +35,7 @@ export default function LakeMore() {
       <Top back="/" />
       <h1 className="two" style={{ fontSize: 50 }}>Ещё</h1>
       <div className="lk-logs" data-m="list" style={{ marginTop: 78 }}>
+        {me.customer.is_admin && <Log title="Админка" note="Видите только вы" to="/admin" />}
         {me.referral_enabled && <Log title="Позвать друга" note="Дни в подарок за друзей" to="/referral" />}
         {items.map((it) => {
           const [title, note] = names[it.key] || [it.label]
@@ -43,7 +44,6 @@ export default function LakeMore() {
           if (it.href) return <Log key={it.key} title={title} href={it.href} onClick={(e) => openExternal(e, it.href!)} />
           return <Log key={it.key} title={title} note={note} onClick={it.onClick} right={badge} />
         })}
-        {me.customer.is_admin && <Log title="Админка" to="/admin" />}
       </div>
       <div className="lk-push" />
       {sheets}

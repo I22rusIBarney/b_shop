@@ -8,7 +8,7 @@ import { useApp } from '../lib/app'
 export type Mark = { top: number; bottom: number; height: number }
 export type Marks = (name: string) => Mark | null
 
-const narrow = new Set(['float', 'happy', 'max', 'ny', 'dry'])
+const narrow = new Set(['float', 'happy', 'max', 'ny', 'dry', 'green', 'pink', 'blue', 'red', 'white'])
 const second: Record<string, string> = { float: 'blink', hi: 'hi2' }
 
 /**
@@ -109,7 +109,7 @@ export function Scene({
 /** Top row: name of the shop or a back arrow (Telegram has its own back button), help on the right. */
 export function Top({ back, help = true }: { back?: string | (() => void); help?: boolean }) {
   const nav = useNavigate()
-  const { config } = useApp()
+  const { config, me } = useApp()
   const go = useRef<() => void>(() => {})
   go.current = () => (typeof back === 'function' ? back() : typeof back === 'string' ? nav(back) : undefined)
   const has = back !== undefined
@@ -123,13 +123,20 @@ export function Top({ back, help = true }: { back?: string | (() => void); help?
           </svg>
         </button>
       ) : (
-        <span className="lk-brand">{config.branding.title || config.shop_name}</span>
+        <span className={has ? 'lk-brand slim' : 'lk-brand'}>{config.branding.title || config.shop_name}</span>
       )}
-      {help && (
-        <Link to="/support" className="lk-link">
-          Помощь
-        </Link>
-      )}
+      <span className="lk-top-r">
+        {!has && me?.customer.is_admin && (
+          <Link to="/admin" className="lk-link">
+            Админка
+          </Link>
+        )}
+        {help && (
+          <Link to="/support" className="lk-link">
+            Помощь
+          </Link>
+        )}
+      </span>
     </header>
   )
 }

@@ -73,12 +73,12 @@ export default function LakeDevices() {
         {open && (
           <div className="stack">
             <input className="input" value={name} maxLength={40} aria-label="Название устройства" onChange={(e) => setName(e.target.value)} />
-            <p className="small muted">{[open.platform, open.osVersion, open.app].filter(Boolean).join(', ') || 'Подробностей нет'}</p>
+            <p className="small muted">{[[open.platform, open.osVersion].filter(Boolean).join(' '), open.app].filter(Boolean).join(', ') || 'Подробностей нет'}</p>
             <button className="btn block" disabled={busy || !name.trim()} onClick={() => save(open)}>
               Сохранить название
             </button>
             <button className="btn danger block" disabled={busy} onClick={() => (sure ? remove(open) : setSure(true))}>
-              {sure ? 'Точно убрать? VPN на нём выключится' : 'Убрать устройство'}
+              {sure ? 'Точно убрать?' : 'Убрать устройство'}
             </button>
           </div>
         )}

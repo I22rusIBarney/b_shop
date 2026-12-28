@@ -7,6 +7,11 @@ import { ChannelGate } from '../ui/channelgate'
 import { useStartRoute } from '../ui/shell'
 import { Top } from './scene'
 
+/** Страница крутится в своём контейнере, а не в окне: иначе iPhone даёт оттянуть её до пустого фона. */
+export function toTop() {
+  document.querySelector('.lk-scroll')?.scrollTo(0, 0)
+}
+
 /** Включает вид «Озеро» на страницах клиента и убирает его при уходе в админку. */
 export function LakeShell() {
   const loc = useLocation()
@@ -24,13 +29,15 @@ export function LakeShell() {
     }
   }, [config.branding.colors.background])
   useEffect(() => {
-    window.scrollTo(0, 0)
+    toTop()
     refreshBadges()
   }, [loc.pathname])
   return (
     <>
       <ChannelGate />
-      <Outlet />
+      <div className="lk-scroll">
+        <Outlet />
+      </div>
     </>
   )
 }
