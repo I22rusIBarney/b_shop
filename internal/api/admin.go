@@ -66,6 +66,38 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 		}
 		return s.svc.RecheckPayment(r.Context(), id)
 	})))
+	mux.HandleFunc("GET /api/admin/payments/{id}/refund", s.admin(s.handle(func(r *http.Request) (any, error) {
+		id, err := uuid.Parse(r.PathValue("id"))
+		if err != nil {
+			return nil, &service.UserError{Msg: "платёж не найден"}
+		}
+		return s.svc.RefundInfo(r.Context(), id)
+	})))
+	mux.HandleFunc("POST /api/admin/payments/{id}/refund", s.admin(s.handle(withBody(func(r *http.Request, in service.RefundRequest) (any, error) {
+		id, err := uuid.Parse(r.PathValue("id"))
+		if err != nil {
+			return nil, &service.UserError{Msg: "платёж не найден"}
+		}
+		return s.svc.AdminRefund(r.Context(), customer(r), id, in)
+	}))))
+	mux.HandleFunc("POST /api/admin/customers/{id}/logout", s.admin(s.handle(func(r *http.Request) (any, error) {
+		id, err := pathID(r, "id")
+		if err != nil {
+			return nil, err
+		}
+		return s.svc.LogoutEverywhere(r.Context(), id, "", &customer(r).ID)
+	})))
+	mux.HandleFunc("GET /api/admin/guard", s.admin(s.handle(func(r *http.Request) (any, error) { return s.svc.Guard(r.Context()) })))
+	mux.HandleFunc("POST /api/admin/customers/{id}/message", s.admin(s.handle(withBody(func(r *http.Request, in struct {
+		Text string `json:"text"`
+	}) (any, error) {
+		id, err := pathID(r, "id")
+		if err != nil {
+			return nil, err
+		}
+		return nil, s.svc.AdminMessage(r.Context(), customer(r), id, in.Text)
+	}))))
+	s.auditAPI(mux)
 	mux.HandleFunc("POST /api/admin/customers/{id}/subscriptions", s.admin(s.adminGrant))
 	mux.HandleFunc("POST /api/admin/subscriptions/{id}/days", s.admin(s.adminDays))
 	mux.HandleFunc("POST /api/admin/subscriptions/{id}/reset-traffic", s.admin(s.adminResetTraffic))
@@ -206,7 +238,6 @@ func (s *Server) adminSettingsPut(w http.ResponseWriter, r *http.Request) {
 	if key == "install" {
 		s.svc.ResetGuideCache()
 	}
-	_ = store.AddEvent(r.Context(), s.svc.Store.Pool, customer(r).ID, "settings_changed", map[string]string{"section": key}, nil)
 	s.adminSettingsGet(w, r)
 }
 

@@ -151,6 +151,10 @@ func (s *Server) authed(h http.HandlerFunc) http.HandlerFunc {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "идут технические работы, загляните чуть позже"})
 			return
 		}
+		if c.IsAdmin {
+			s.audited(h, w, r)
+			return
+		}
 		h(w, r)
 	}
 }

@@ -459,3 +459,15 @@ func (s *Service) UnlinkIdentity(ctx context.Context, customerID, identityID int
 		return store.AddEvent(ctx, tx, customerID, "login_unlinked", map[string]string{"provider": drop.Provider}, nil)
 	})
 }
+
+// LogoutEverywhere ends the customer's sessions, except the one of keepToken ("" = all of them).
+func (s *Service) LogoutEverywhere(ctx context.Context, customerID int64, keepToken string, actor *int64) (map[string]int64, error) {
+	n, err := store.DeleteSessions(ctx, s.Store.Pool, customerID, keepToken)
+	if err != nil {
+		return nil, err
+	}
+	if n > 0 {
+		_ = store.AddEvent(ctx, s.Store.Pool, customerID, "logout_all", map[string]any{"count": n}, actor)
+	}
+	return map[string]int64{"count": n}, nil
+}

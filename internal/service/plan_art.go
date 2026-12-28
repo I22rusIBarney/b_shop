@@ -10,7 +10,7 @@ import (
 // dearest, every plan its own. The names are files in web/public/lake.
 var (
 	artTop   = []string{"float", "baby", "premium", "max", "empire"}
-	artExtra = []string{"green", "pink", "blue", "red", "white"}
+	artExtra = []string{"green", "pink", "blue", "red", "white", "diamond"}
 )
 
 // planPictures names the beaver of every plan. The whole plan list decides, not what one customer sees,

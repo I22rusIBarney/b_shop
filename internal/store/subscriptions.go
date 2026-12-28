@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -175,4 +176,32 @@ func HasPendingPayment(ctx context.Context, db DB, subID int64, op string) (bool
 	err := db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM payments WHERE subscription_id=$1 AND operation=$2 AND status='pending'
 		AND created_at > now() - interval '1 day')`, subID, op).Scan(&ok)
 	return ok, err
+}
+
+func StopAutopay(ctx context.Context, db DB, id int64) error {
+	_, err := db.Exec(ctx, `UPDATE subscriptions SET autopay=false WHERE id=$1`, id)
+	return err
+}
+
+// SubscriptionOwner ties a panel user to our customer.
+type SubscriptionOwner struct {
+	SubscriptionID int64   `db:"id"`
+	RWUserID       *int64  `db:"rw_user_id"`
+	RWUUID         *string `db:"rw_uuid"`
+	RWUsername     string  `db:"rw_username"`
+	CustomerID     int64   `db:"customer_id"`
+	CustomerName   string  `db:"customer_name"`
+}
+
+// Matches: the panel names a user by uuid or by number; the username is the fallback for old panels.
+func (o *SubscriptionOwner) Matches(key, username string) bool {
+	return (o.RWUUID != nil && *o.RWUUID == key) || (o.RWUserID != nil && strconv.FormatInt(*o.RWUserID, 10) == key) ||
+		(username != "" && o.RWUsername == username)
+}
+
+func SubscriptionOwners(ctx context.Context, db DB, keys, usernames []string) ([]SubscriptionOwner, error) {
+	return many[SubscriptionOwner](db.Query(ctx, `SELECT s.id, s.rw_user_id, s.rw_uuid::text AS rw_uuid, COALESCE(s.rw_username,'') AS rw_username, s.customer_id,
+		COALESCE(NULLIF(trim(concat_ws(' ', c.first_name, c.last_name)),''), '@'||c.username, c.email::text, '#'||c.id) AS customer_name
+		FROM subscriptions s JOIN customers c ON c.id=s.customer_id
+		WHERE s.rw_uuid::text = ANY($1) OR s.rw_user_id::text = ANY($1) OR s.rw_username = ANY($2)`, keys, usernames))
 }

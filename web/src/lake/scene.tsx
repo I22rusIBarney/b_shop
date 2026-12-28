@@ -8,7 +8,7 @@ import { useApp } from '../lib/app'
 export type Mark = { top: number; bottom: number; height: number }
 export type Marks = (name: string) => Mark | null
 
-const narrow = new Set(['float', 'happy', 'max', 'ny', 'dry', 'green', 'pink', 'blue', 'red', 'white'])
+const narrow = new Set(['float', 'happy', 'max', 'ny', 'dry', 'blue', 'white'])
 const second: Record<string, string> = { float: 'blink', hi: 'hi2' }
 
 /**

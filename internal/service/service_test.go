@@ -249,6 +249,24 @@ func (g *fakeGateway) succeedSaved(id, method, methodID string) {
 	g.payments[id].PaymentMethod = &yookassa.PaymentMethod{Type: method, ID: methodID, Saved: true}
 }
 
+func (g *fakeGateway) CreateRefund(_ context.Context, key, paymentID string, amount yookassa.Amount) (*yookassa.Refund, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if r, ok := g.refunds["r-"+key]; ok {
+		return r, nil
+	}
+	p := g.payments[paymentID]
+	total := amount.ToKopecks()
+	if p.RefundedAmount != nil {
+		total += p.RefundedAmount.ToKopecks()
+	}
+	sum := yookassa.Kopecks(total)
+	p.RefundedAmount = &sum
+	r := &yookassa.Refund{ID: "r-" + key, PaymentID: paymentID, Status: "succeeded", Amount: amount}
+	g.refunds[r.ID] = r
+	return r, nil
+}
+
 func (g *fakeGateway) GetRefund(_ context.Context, id string) (*yookassa.Refund, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()

@@ -36,6 +36,7 @@ type All struct {
 	Geo      Geo      `json:"geo"`
 	Backups  Backups  `json:"backups"`
 	Health   Health   `json:"health"`
+	Guard    Guard    `json:"guard"`
 }
 
 func Defaults() All {

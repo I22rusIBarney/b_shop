@@ -1,3 +1,5 @@
+import { GuardPanel, MessageSheet } from './Guard'
+import { RefundForm, refundable } from './Refund'
 import CustomerExtras from './CustomerExtras'
 import { CustomerGeo } from './Geo'
 import { useEffect, useState } from 'react'
@@ -39,6 +41,10 @@ const eventName: Record<string, string> = {
   login: 'Вход',
   login_linked: 'Привязан способ входа',
   login_unlinked: 'Отвязан способ входа',
+  logout_all: 'Выход на устройствах',
+  purchase_withdrawn: 'Покупка отозвана',
+  refund_requested: 'Возврат отправлен в ЮKassa',
+  admin_message: 'Сообщение от администратора',
   payment_created: 'Создан платёж',
   purchase: 'Покупка',
   trial: 'Пробный период',
@@ -206,6 +212,8 @@ export default function CustomerCard() {
   const { busy, run } = useAction()
   const [notes, setNotes] = useState({ tag: '', notes: '', personal_discount: 0, personal_markup: 0 })
   const [priceMode, setPriceMode] = useState<PriceMode>('none')
+  const [write, setWrite] = useState(false)
+  const [refund, setRefund] = useState<Payment | null>(null)
   const [grantOpen, setGrantOpen] = useState(false)
   const [devicesFor, setDevicesFor] = useState<Subscription | null>(null)
   const [changeFor, setChangeFor] = useState<Subscription | null>(null)
@@ -349,6 +357,18 @@ export default function CustomerCard() {
             <Toggle checked={c.is_blocked} onChange={(v) => setFlag('is_blocked', v)} label="Заблокировать доступ" hint="Клиент не сможет войти в кабинет и бот" />
             <Toggle checked={c.is_admin} onChange={(v) => setFlag('is_admin', v)} label="Администратор" />
           </div>
+          <div className="row wrap">
+            <button className="btn secondary small" onClick={() => setWrite(true)}>
+              Написать клиенту
+            </button>
+            <button
+              className="btn secondary small"
+              disabled={busy}
+              onClick={() => confirm('Выйти из кабинета клиента на всех его устройствах? VPN продолжит работать.') && subAction(() => post(`/api/admin/customers/${c.id}/logout`), 'Клиент выведен на всех устройствах')}
+            >
+              Выйти на всех устройствах
+            </button>
+          </div>
         </Panel>
 
         <Panel
@@ -407,7 +427,12 @@ export default function CustomerCard() {
                   </div>
                   <div className="end">
                     <b className="num">{rub(p.amount)}</b>
-                    <span className={p.status === 'succeeded' ? 'badge ok' : p.status === 'pending' ? 'badge warn' : 'badge'}>{paymentStatus[p.status]}</span>
+                    <span className={p.status === 'succeeded' ? 'badge ok' : p.status === 'pending' ? 'badge warn' : 'badge'}>{p.withdrawn_at ? 'отозван' : paymentStatus[p.status]}</span>
+                    {refundable(p) && (
+                      <button className="btn ghost small" onClick={() => setRefund(p)}>
+                        Вернуть
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -510,6 +535,8 @@ export default function CustomerCard() {
           )}
         </Panel>
 
+        <GuardPanel customerId={c.id} onWrite={() => setWrite(true)} />
+
         <CustomerExtras customerId={c.id} />
 
         <div className="wide" style={{ gridColumn: '1 / -1' }}>
@@ -538,6 +565,19 @@ export default function CustomerCard() {
       </div>
 
       <GrantSheet open={grantOpen} onClose={() => setGrantOpen(false)} plans={plans.data || []} onGrant={(plan_id, days, kind) => subAction(() => post(`/api/admin/customers/${c.id}/subscriptions`, { plan_id, days, kind }), 'Подписка выдана').then(() => setGrantOpen(false))} busy={busy} />
+      <MessageSheet open={write} customerId={c.id} onClose={() => setWrite(false)} />
+      <Sheet open={!!refund} onClose={() => setRefund(null)} title="Возврат и отзыв">
+        {refund && (
+          <RefundForm
+            p={refund}
+            onCancel={() => setRefund(null)}
+            onDone={() => {
+              setRefund(null)
+              data.reload()
+            }}
+          />
+        )}
+      </Sheet>
       <DevicesSheet sub={devicesFor} onClose={() => setDevicesFor(null)} />
       <ChangeSheet
         sub={changeFor}

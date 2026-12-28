@@ -1885,3 +1885,10 @@ button.group-row:active, .group-row.pick:active { background: var(--fill); }
 .ref-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px 6px; text-align: center; border-radius: var(--r-card); }
 .ref-tile b { font-size: 1.5rem; font-family: var(--display, inherit); }
 .ref-tile span { font-size: .75rem; color: var(--muted); }
+
+/* журнал и Страж */
+.journal { display: grid; gap: 10px; }
+.journal .card { padding: 12px 14px; }
+.journal ul, .guard-row ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 3px; overflow-wrap: anywhere; }
+.journal s { opacity: .65; }
+.guard-row { padding: 10px 0; border-top: 1px solid var(--hair, var(--line)); }

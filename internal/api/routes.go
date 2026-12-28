@@ -42,6 +42,12 @@ func (s *Server) routes(mux *http.ServeMux) {
 	// cabinet
 	mux.HandleFunc("GET /api/me", s.authed(s.me))
 	mux.HandleFunc("DELETE /api/me/identities/{id}", s.authed(s.unlinkIdentity))
+	mux.HandleFunc("GET /api/me/sessions", s.authed(s.handle(func(r *http.Request) (any, error) {
+		return store.ListSessions(r.Context(), s.svc.Store.Pool, customer(r).ID, bearer(r))
+	})))
+	mux.HandleFunc("POST /api/me/sessions/logout-others", s.authed(s.handle(func(r *http.Request) (any, error) {
+		return s.svc.LogoutEverywhere(r.Context(), customer(r).ID, bearer(r), nil)
+	})))
 	mux.HandleFunc("GET /api/plans", s.authed(s.plans))
 	mux.HandleFunc("GET /api/subscriptions", s.authed(s.subscriptions))
 	mux.HandleFunc("POST /api/subscriptions/{id}/primary", s.authed(s.setPrimary))

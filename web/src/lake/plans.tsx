@@ -1,3 +1,4 @@
+import { LakeError } from './error'
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { get, post, type BuyResult, type CatalogPlan, type ChangeInfo, type ChangeQuote, type Gift, type Subscription } from '../lib/api'
@@ -90,7 +91,7 @@ export default function LakeBuy() {
 
   if (other) return <Deep back="/profile"><Buy /></Deep>
   if ((catalog.loading && !catalog.data) || (subs.loading && !subs.data)) return <PageLoader />
-  if (catalog.error && !catalog.data) return <ErrorBox text={catalog.error} retry={catalog.reload} />
+  if (catalog.error && !catalog.data) return <LakeError text={catalog.error} retry={catalog.reload} back="/" />
   const plans = catalog.data || []
   const sub = subs.data?.find((s) => s.id === subID)
   const own = plans.find((p) => p.id === fixed)

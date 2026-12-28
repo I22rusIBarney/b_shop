@@ -1,3 +1,4 @@
+import { LakeError } from './error'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { get, post, type Subscription } from '../lib/api'
@@ -5,7 +6,7 @@ import { useApp } from '../lib/app'
 import { useBadges } from '../lib/badges'
 import { bytes, plural } from '../lib/format'
 import { haptic } from '../lib/tg'
-import { ErrorBox, PageLoader, Sheet, useAction, useLoad, usePolling } from '../ui/kit'
+import { PageLoader, Sheet, useAction, useLoad, usePolling } from '../ui/kit'
 import { CabinetBanners } from '../ui/banners'
 import { TrafficSheet } from '../pages/Traffic'
 import { newYear, plain } from './art'
@@ -90,7 +91,7 @@ export default function LakeHome() {
   }, [])
 
   if (subs.loading && !subs.data) return <PageLoader />
-  if (subs.error && !subs.data) return <ErrorBox text={subs.error} retry={subs.reload} />
+  if (subs.error && !subs.data) return <LakeError text={subs.error} retry={subs.reload} />
   const list = [...(subs.data || [])].sort((a, b) => Number(b.is_primary) - Number(a.is_primary))
   const sub = list.find((s) => s.id === pick) || list[0]
 

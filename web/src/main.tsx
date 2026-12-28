@@ -22,6 +22,10 @@ import Gifts from './pages/Gifts'
 import Locations from './pages/Locations'
 import './lake/lake.css'
 import { Deep, LakeShell } from './lake/shell'
+import LakeLogin from './lake/login'
+import LakeLocations from './lake/locations'
+import LakeNews from './lake/news'
+import LakeTicket from './lake/ticket'
 import LakeHome from './lake/home'
 import LakeBuy, { GiftReady, LakeChange } from './lake/plans'
 import LakePayment from './lake/status'
@@ -78,12 +82,12 @@ const lakeRoutes = (
     <Route path="profile" element={<LakeMore />} />
     <Route path="referral" element={<LakeFriend />} />
     <Route path="support" element={<LakeHelp />} />
-    <Route path="support/:id" element={<Deep back="/support"><TicketPage /></Deep>} />
+    <Route path="support/:id" element={<LakeTicket />} />
     <Route path="tickets" element={<Deep back="/support"><Support /></Deep>} />
     <Route path="faq" element={<Deep back="/support"><Faq /></Deep>} />
-    <Route path="news" element={<Deep back="/profile"><News /></Deep>} />
+    <Route path="news" element={<LakeNews />} />
     <Route path="gifts" element={<Deep back="/profile"><Gifts /></Deep>} />
-    <Route path="locations" element={<Deep back="/profile"><Locations /></Deep>} />
+    <Route path="locations" element={<LakeLocations />} />
   </Route>
 )
 
@@ -115,9 +119,10 @@ function Pages() {
   const lake = config.branding.view === 'lake'
   return (
     <Routes>
-      <Route path="/login" element={<Login />} />
+      {!lake && <Route path="/login" element={<Login />} />}
       <Route path="/auth/done" element={<AuthDone />} />
       <Route element={lake ? <LakeShell /> : <ClientShell />}>
+        {lake && <Route path="/login" element={<LakeLogin />} />}
         <Route path="/payment/:id" element={lake ? <LakePayment /> : <PaymentStatus />} />
       </Route>
       <Route

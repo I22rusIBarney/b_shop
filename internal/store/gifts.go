@@ -59,3 +59,8 @@ func CancelGiftOf(ctx context.Context, db DB, paymentID uuid.UUID) error {
 	_, err := db.Exec(ctx, `UPDATE gifts SET status='canceled' WHERE payment_id=$1 AND status='ready'`, paymentID)
 	return err
 }
+
+// GiftOf is the gift bought with a payment.
+func GiftOf(ctx context.Context, db DB, paymentID uuid.UUID) (*Gift, error) {
+	return one[Gift](db.Query(ctx, `SELECT * FROM gifts WHERE payment_id=$1`, paymentID))
+}

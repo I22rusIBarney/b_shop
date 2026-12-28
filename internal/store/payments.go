@@ -54,6 +54,8 @@ type Payment struct {
 	CommissionAmount int64 `db:"commission_amount" json:"commission_amount"`
 	// PricedDevices is how many extra device slots a renewal price covers (nil for other operations and old orders).
 	PricedDevices *int `db:"priced_devices" json:"-"`
+	// WithdrawnAt: an admin took the purchase back (days, slots or the gift code).
+	WithdrawnAt *time.Time `db:"withdrawn_at" json:"withdrawn_at,omitempty"`
 }
 
 // Public is the payment as its customer may see it: no payment link (only shown on creation),
@@ -317,4 +319,9 @@ func PaidPurchases(ctx context.Context, db DB, customerID int64) (int, error) {
 	var n int
 	err := db.QueryRow(ctx, `SELECT count(*) FROM payments WHERE customer_id=$1 AND status='succeeded' AND applied_at IS NOT NULL`, customerID).Scan(&n)
 	return n, err
+}
+
+func MarkWithdrawn(ctx context.Context, db DB, id uuid.UUID) error {
+	_, err := db.Exec(ctx, `UPDATE payments SET withdrawn_at=now() WHERE id=$1`, id)
+	return err
 }

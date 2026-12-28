@@ -301,6 +301,7 @@ export interface Device {
 
 export interface Payment {
   id: string
+  withdrawn_at?: string | null
   customer_id: number
   subscription_id: number | null
   plan_id: number | null

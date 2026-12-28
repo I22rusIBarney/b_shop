@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { openExternal, useClientMenu } from '../ui/menu'
 import { del, get, myAvatar, post, put, type AutopayInfo, type Paged, type Payment, type PaymentMethodInfo, type RedeemResult, type Redemption, type ReferralInfo, type Session, type Subscription } from '../lib/api'
+import { Sessions } from '../ui/sessions'
 import { useApp } from '../lib/app'
 import { date, dateTime, operationName, paymentStatus, plural, providerName, rub } from '../lib/format'
 import { haptic } from '../lib/tg'
@@ -211,6 +212,7 @@ export function LoginsSheet({ open, onClose, onChanged }: { open: boolean; onClo
           </button>
         )}
       </div>
+      <Sessions open={open} />
     </Sheet>
   )
 }

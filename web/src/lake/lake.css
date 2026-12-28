@@ -209,3 +209,68 @@ html.lake .sheet button:not([role=switch], .toggle), html.lake .lk-deep button:n
   .lk-splash { display: none; }
 }
 html.lake .lk-deep .icon-btn[aria-label="Назад"] { display: none; }
+
+/* ── вход ── */
+.lk-form { display: flex; flex-direction: column; gap: 12px; align-items: stretch; margin-top: 150px; }
+.lk-form.in { margin: 0; }
+.lk-form .lk-link { align-self: center; }
+.lk-input { width: 100%; min-height: 58px; padding: 8px 16px; border: 0; border-radius: 0; background: var(--cream); color: var(--ink); font: 500 18px/1.3 var(--ui); caret-color: var(--water); }
+.lk-input::placeholder { color: #7a5f43; opacity: 1; }
+.lk-input.code { font: 400 30px/1.2 var(--big); letter-spacing: .22em; text-align: center; padding-left: calc(16px + .22em); }
+.lk-two { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+
+/* ── новости ── */
+.lk-news { display: grid; gap: 14px; }
+.lk-news article { background: var(--cream); color: var(--ink); overflow: hidden;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, calc(100% - 6px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 6px), 0 calc(100% - 6px), 0 6px, 6px 6px); }
+.lk-news article > img { display: block; width: 100%; max-height: 300px; object-fit: cover; }
+.lk-news .in { display: grid; gap: 10px; padding: 16px 18px 18px; }
+.lk-news .when { display: flex; align-items: center; gap: 10px; font-size: 15px; color: #6b4e33; }
+.lk-news h2 { margin: 0; font: 400 22px/1.2 var(--big); text-wrap: balance; color: var(--ink); }
+.lk-news .body { font-size: 16.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.lk-news .body a { color: #8a4300; text-decoration: underline; }
+
+/* ── переписка ── */
+.lk-talk { height: 100%; display: flex; flex-direction: column; background: var(--sky); color: var(--cream); font: 500 17px/1.4 var(--ui); }
+.lk-talk > * { width: 100%; max-width: 560px; margin: 0 auto; }
+.lk-talk header { flex: none; padding: calc(8px + var(--top-inset)) 20px 10px; }
+.lk-talk .lk-brand.slim { display: none; }
+.lk-talk .lk-top:not(:has(.lk-back)) { display: none; }
+.lk-talk .who { display: flex; align-items: center; gap: 12px; }
+.lk-talk .who img { flex: none; width: 64px; height: 56px; object-fit: cover; object-position: 50% 14%; image-rendering: pixelated; }
+.lk-talk .who > div { min-width: 0; }
+.lk-talk h1 { margin: 0; font: 400 21px/1.2 var(--big); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.lk-talk .who span { font-size: 15px; color: #c5d3c9; }
+.lk-talk .tk-scroll { padding: 6px 16px 44px; -webkit-mask: none; mask: none; }
+.lk-talk .msg { max-width: 86%; border: 0; border-radius: 0 !important; padding: 11px 14px 12px; font-size: 16.5px; line-height: 1.45; }
+.lk-talk .msg.them { background: var(--cream); color: var(--ink); }
+.lk-talk .msg.me { background: var(--water); color: var(--ink); }
+.lk-talk .msg .meta { font-size: 13px; color: inherit; opacity: .78; }
+.lk-talk .msg.system { color: #c5d3c9; font-size: 14.5px; }
+.lk-talk .msg .atts img, .lk-talk .msg .atts a.file { border: 0; border-radius: 0; }
+.lk-talk .msg .atts a.file { background: var(--ink); color: var(--cream); }
+.lk-talk .day-sep { color: #c5d3c9; font-size: 14px; }
+.lk-talk footer { position: relative; flex: none; max-width: none; color: var(--ink); }
+.lk-talk footer .lk-water { transform: none; }
+.lk-talk footer .in { position: relative; max-width: 560px; margin: 0 auto; padding: 8px 16px max(14px, calc(var(--safe-bottom) + 4px)); display: flex; flex-direction: column; gap: 8px; }
+.lk-talk footer .lk-link { align-self: center; min-height: 40px; }
+html.lake .lk-talk .cbox { border: 0; border-radius: 0; background: var(--cream); box-shadow: none; }
+html.lake .lk-talk .cbox-text { color: var(--ink); font: 500 17px/1.4 var(--ui); }
+html.lake .lk-talk .cbox-text::placeholder { color: #7a5f43; opacity: 1; }
+html.lake .lk-talk .tool-btn { color: var(--ink); border-radius: 0; background: none; border: 0; }
+html.lake .lk-talk .send-btn { background: var(--ink); color: var(--cream); border-radius: 0; }
+html.lake .lk-talk .send-btn:disabled { background: #cbb497; color: #4c3520; opacity: 1; }
+.lk-talk .q { font: 400 21px/1.2 var(--big); }
+.lk-talk .stars { gap: 4px; }
+.lk-talk .stars button { width: 48px; height: 48px; font-size: 38px; color: #b05e05; }
+.lk-talk .stars button.on { color: var(--ink); }
+
+/* ── страны ── */
+.lk-lands > div { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 13px 2px; color: var(--ink); border-bottom: 2px solid var(--wave); }
+.lk-lands > div:last-child { border-bottom: 0; }
+.lk-lands b { font: 600 19px/1.3 var(--ui); overflow-wrap: anywhere; }
+.lk-lands span { flex: none; font-size: 16px; }
+.lk-lands .off span { background: #8e2418; color: var(--cream); padding: 2px 8px; }
+
+.ses-done { display: none; }
+html.lake .ses-done { display: block; width: 120px; height: 100px; object-fit: cover; object-position: 50% 12%; image-rendering: pixelated; margin: 0 auto; }

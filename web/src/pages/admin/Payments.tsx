@@ -4,6 +4,7 @@ import { get, post, type Paged, type Payment, type ReconcileItem, type Reconcile
 import { dateTime, operationName, paymentStatus, rub } from '../../lib/format'
 import { ErrorBox, Field, Sheet, Spinner, useAction, useLoad, pressable } from '../../ui/kit'
 import { Avatar, Pager } from '../../ui/admin'
+import { RefundForm, refundable } from './Refund'
 
 const PAGE = 50
 const receiptName: Record<string, string> = { none: '—', pending: 'в очереди', done: 'отправлен', failed: 'ошибка', cancel_pending: 'аннулируется', canceled: 'аннулирован' }
@@ -14,6 +15,7 @@ export default function Payments() {
   const [q, setQ] = useState(params.get('q') || '')
   const [open, setOpen] = useState<Payment | null>(null)
   const [recon, setRecon] = useState(false)
+  const [refund, setRefund] = useState(false)
   const { busy, run } = useAction()
   const check = (p: Payment) =>
     run(async () => {
@@ -127,13 +129,24 @@ export default function Payments() {
           <Pager offset={offset} count={data.data.items.length} total={data.data.total} size={PAGE} onOffset={(o) => set('offset', String(o))} />
         </>
       )}
-      <Sheet open={!!open} onClose={() => setOpen(null)} title="Платёж">
-        {open && (
+      <Sheet open={!!open} onClose={() => (setOpen(null), setRefund(false))} title={refund ? 'Возврат и отзыв' : 'Платёж'}>
+        {open && refund && (
+          <RefundForm
+            p={open}
+            onCancel={() => setRefund(false)}
+            onDone={(p) => {
+              setOpen(p)
+              setRefund(false)
+              data.refresh()
+            }}
+          />
+        )}
+        {open && !refund && (
           <div className="stack">
             <PayCalc p={open} />
             <div className="list small">
               {[
-                ['Статус', paymentStatus[open.status]],
+                ['Статус', paymentStatus[open.status] + (open.withdrawn_at ? ', покупка отозвана' : '')],
                 ['Операция', `${operationName[open.operation] || open.operation}: ${open.title}, ${open.days} дн.`],
                 ['Способ', open.method || '—'],
                 ['Создан', dateTime(open.created_at)],
@@ -159,6 +172,11 @@ export default function Payments() {
             {open.provider_ref && open.provider === 'yookassa' && (open.status === 'pending' || open.status === 'canceled') && (
               <button className="btn" disabled={busy} onClick={() => check(open)}>
                 Проверить в ЮKassa
+              </button>
+            )}
+            {refundable(open) && (
+              <button className="btn danger" onClick={() => setRefund(true)}>
+                Вернуть деньги или отозвать
               </button>
             )}
             <button className="btn secondary" onClick={() => nav(`/admin/customers/${open.customer_id}`)}>
