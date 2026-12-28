@@ -92,7 +92,10 @@ ok "Docker $(docker version --format '{{.Server.Version}}' 2>/dev/null)"
 # ---------------------------------------------------------------- исходники
 step "Исходники"
 if [ -d "$DIR/.git" ]; then
-	git -C "$DIR" fetch -q origin "$BRANCH" && git -C "$DIR" reset -q --hard "origin/$BRANCH"
+	# Клон знает только свою ветку: при смене ветки (тестовая → main) её надо добавить, иначе нет origin/<ветка>.
+	git -C "$DIR" remote set-branches origin "$BRANCH"
+	git -C "$DIR" fetch -q origin "$BRANCH"
+	git -C "$DIR" checkout -q -f -B "$BRANCH" "origin/$BRANCH"
 	ok "Обновлены до последней версии"
 else
 	mkdir -p "$(dirname "$DIR")"
@@ -128,6 +131,9 @@ draft() {
 	printf '%s=%s\n' "$1" "$2" >>.env.draft.tmp
 	mv .env.draft.tmp .env.draft
 }
+# Готовый образ этой ветки: main — latest, тестовая ветка — образ с её именем.
+IMAGE_REPO="ghcr.io/$(tr '[:upper:]' '[:lower:]' <<<"${REPO%%/*}")/b_shop"
+IMAGE="$IMAGE_REPO:$([ "$BRANCH" = main ] && echo latest || tr '/' '-' <<<"$BRANCH")"
 RECONFIGURE=1
 if [ -f .env ]; then
 	say
@@ -241,7 +247,6 @@ if [ "$RECONFIGURE" = 1 ]; then
 	# ------------------------------------------------------------ .env
 	SECRET_KEY="$(envget SECRET_KEY)"; [ -n "$SECRET_KEY" ] || SECRET_KEY="$(openssl rand -hex 32)"
 	PG_PASS="$(envget POSTGRES_PASSWORD)"; [ -n "$PG_PASS" ] || PG_PASS="$(openssl rand -hex 24)"
-	OWNER="$(tr '[:upper:]' '[:lower:]' <<<"${REPO%%/*}")"
 
 	# Порт приложения на 127.0.0.1: 8080, если свободен.
 	PORT="$(envget BSHOP_PORT)"; PORT="${PORT:-8080}"
@@ -274,7 +279,7 @@ POSTGRES_USER=bshop
 POSTGRES_PASSWORD=$PG_PASS
 POSTGRES_DB=bshop
 
-BSHOP_IMAGE=ghcr.io/$OWNER/b_shop:latest
+BSHOP_IMAGE=$IMAGE
 BSHOP_PORT=$PORT
 ACME_EMAIL=$ACME_EMAIL
 COMPOSE_PROFILES=$([ "$PROXY" = caddy ] && echo caddy)
@@ -365,6 +370,8 @@ esac
 # ---------------------------------------------------------------- запуск
 step "Запуск"
 chmod 600 .env
+# Ветку могли сменить — образ должен быть её. Чужой образ, вписанный в .env вручную, не трогаем.
+case "$(envget BSHOP_IMAGE)" in "$IMAGE_REPO":*) sed -i "s|^BSHOP_IMAGE=.*|BSHOP_IMAGE=$IMAGE|" .env ;; esac
 # Готовый образ (≈15 МБ) вместо сборки на сервере (~2 ГБ, минуты). Собрать самому: BSHOP_BUILD=1 bash install.sh
 if [ "${BSHOP_BUILD:-}" = 1 ]; then
 	docker compose build shop
