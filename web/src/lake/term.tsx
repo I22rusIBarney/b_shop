@@ -6,19 +6,18 @@ import { periodLabel, rub, rubRound } from '../lib/format'
 import { haptic } from '../lib/tg'
 import { Sheet, useAction } from '../ui/kit'
 import { followPayment, usePayMethod } from '../ui/pay'
-import { art, newYear, plain } from './art'
+import { art, plain } from './art'
 import { bigDays, daysLeft, dayMonth } from './home'
 import { AutoToggle, MethodLink } from './pay'
 import { Btn, Huge, Scene, Top } from './scene'
 
 const DAY = 86400000
 
-const reach = () => (newYear() ? 'pullny' : 'pull')
+const moods = ['term1', 'term2', 'term3', 'term4']
 
-/** Бобр реагирует на срок: на коротком торопится с будильником, на самом длинном празднует. */
+/** Чем длиннее срок, тем лучше бобру живётся: узелок в дорогу → какао → отпуск → кубок. */
 function mood(i: number, n: number): string {
-  const all = ['alarm', reach(), 'happy', 'party']
-  return n < 2 ? 'happy' : all[Math.round((i / (n - 1)) * (all.length - 1))]
+  return moods[n < 2 ? 1 : Math.round((i / (n - 1)) * (moods.length - 1))]
 }
 
 /** Выбор срока: клиент тянет бобра, вода поднимается, дни и цена меняются на ходу. */
@@ -39,7 +38,7 @@ export function Term({ plan, sub, back }: { plan: CatalogPlan; sub?: Subscriptio
   const [roomy, setRoomy] = useState(false)
   useLayoutEffect(() => setRoomy((scale.current?.clientHeight || 0) / Math.max(1, offers.length - 1) > 58))
   useEffect(() => {
-    for (const a of ['alarm', 'happy', 'party', reach()]) new Image().src = art(a)
+    for (const a of moods) new Image().src = art(a)
   }, [])
 
   // The price list may change while the page is open.
@@ -138,7 +137,7 @@ export function Term({ plan, sub, back }: { plan: CatalogPlan; sub?: Subscriptio
     <Scene
       still={drag != null}
       side="left"
-      pet={drag != null ? reach() : mood(i, n)}
+      pet={mood(i, n)}
       hop={drag == null}
       splash={drag == null && n > 1 && i === n - 1}
       level={(m) => {
