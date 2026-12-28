@@ -23,6 +23,7 @@ export function Scene({
   side,
   standOn,
   splash,
+  hop,
   dry,
   children,
 }: {
@@ -35,6 +36,8 @@ export function Scene({
   /** the beaver sits on this mark instead of floating (low water) */
   standOn?: string
   splash?: boolean
+  /** the beaver jumps up when its picture changes */
+  hop?: boolean
   /** the lake is empty: show its bottom starting at this mark */
   dry?: string
   children: ReactNode
@@ -79,14 +82,14 @@ export function Scene({
     }
   }, [])
 
-  const cls = ['lk-pet', narrow.has(pet) && 'narrow', side, standOn && 'on', pet === 'dry' && 'full', pet === 'hi' && 'wave'].filter(Boolean).join(' ')
+  const cls = ['lk-pet', narrow.has(pet) && 'narrow', side, standOn && 'on', pet === 'dry' && 'full', pet === 'hi' && 'wave', hop && 'hop'].filter(Boolean).join(' ')
   return (
     <div ref={ref} className={['lk', bad && 'bad', (still || !ready) && 'still'].filter(Boolean).join(' ')}>
       <div className="lk-hills" aria-hidden="true" />
       {dry && <div className="lk-dry" aria-hidden="true" style={{ height: 'calc(var(--dry, 200px) + 78px)' } as CSSProperties} />}
       <div className={cls} aria-hidden="true">
         <div>
-          <span>
+          <span key={hop ? pet : ''}>
             <img src={art(pet)} alt="" />
             {second[pet] && <img src={art(second[pet])} alt="" />}
           </span>

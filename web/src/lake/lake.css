@@ -70,8 +70,12 @@ html.lake .cab-banner-x { top: 0; right: 0; width: 44px; height: 44px; border: 0
 @keyframes lk-bob { 50% { transform: translateY(8px); } }
 @keyframes lk-blink { 0%, 95% { opacity: 0; } 96%, 99% { opacity: 1; } }
 @keyframes lk-hey { 0%, 49% { opacity: 0; } 50%, 100% { opacity: 1; } }
+/* Прыжок при смене срока: выныривает и дальше покачивается. */
+.lk-pet.hop span { animation: lk-hop .5s cubic-bezier(.3, 1.6, .5, 1), lk-bob 2.4s steps(4) .5s infinite; }
+@keyframes lk-hop { 0% { transform: translateY(46px); } 55% { transform: translateY(-20px); } 100% { transform: none; } }
 .lk-splash { position: absolute; left: 50%; top: -140px; width: 180px; height: 180px; margin-left: -120px; transform: translateY(var(--y)); pointer-events: none;
   background: url(/lake/splash.webp) 0 0 / 1080px 180px no-repeat; image-rendering: pixelated; animation: lk-splash .9s steps(6) .35s both; }
+.lk-pet.left ~ .lk-splash { left: calc(50% - min(50%, 230px)); margin-left: -5px; }
 @keyframes lk-splash { from { background-position-x: 0; } to { background-position-x: -1080px; } }
 
 /* Текст, который темнеет под водой: граница цвета стоит на линии воды. --o — верх элемента, его считает Scene. */
@@ -147,14 +151,17 @@ button.lk-log:active, a.lk-log:active { transform: translateY(3px); }
 .lk-tile:focus-visible { clip-path: none; outline-offset: -4px; }
 
 /* ── шкала продления ── */
+/* Вся верхняя часть экрана выбора срока ловит жест вверх-вниз. */
+.lk-drag { flex: 1 1 auto; display: flex; flex-direction: column; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
+.lk-drag:active { cursor: grabbing; }
 .lk-scale { position: relative; flex: 1 1 124px; min-height: 124px; margin: 116px 0 26px; touch-action: none; }
 .lk-tick { position: absolute; right: -20px; height: 44px; margin-bottom: -22px; padding: 0 20px 0 24px; border: 0; background: none; display: flex; align-items: center; gap: 10px; font: 500 16px/1 var(--ui); color: var(--cream); white-space: nowrap; cursor: pointer; }
 .lk-tick::after { content: ''; width: 18px; height: 6px; background: currentColor; }
 .lk-tick.low { color: var(--ink); }
 .lk-tick.on { font-weight: 600; font-size: 19px; margin-bottom: 1px; color: var(--cream); }
 .lk-tick.on::after { width: 36px; }
-.lk-grab { position: absolute; left: -20px; width: 200px; height: 160px; margin-bottom: -46px; border: 0; background: none; touch-action: none; cursor: grab; }
-.lk-arrow { position: absolute; left: 156px; margin-bottom: 26px; }
+.lk-arrow { position: absolute; left: 156px; margin-bottom: 26px; animation: lk-nudge 1.4s steps(5) infinite; }
+@keyframes lk-nudge { 50% { transform: translateY(-8px); } }
 .lk-price { font: 400 38px/1.1 var(--big); color: var(--ink); white-space: nowrap; }
 .lk-price small { font: 500 16px/1 var(--ui); margin-left: 10px; }
 .lk-price s { font: 500 17px/1 var(--ui); margin-left: 8px; }
