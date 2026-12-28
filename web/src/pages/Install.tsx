@@ -300,13 +300,8 @@ export default function Install() {
     haptic('light')
     if (btn.kind === 'copy') return copyLink(btn.link)
     if (/^https?:/i.test(btn.link)) return openLink(btn.link)
-    openAppLink(btn.link)
-    if (!inTelegram()) {
-      // In a browser an unknown scheme silently does nothing: if the page is still in front, explain.
-      setTimeout(() => {
-        if (document.visibilityState === 'visible') toast('Приложение не открылось? Сначала установите его, затем нажмите ещё раз')
-      }, 1800)
-    }
+    // An unknown scheme silently does nothing: if the page is still in front, explain.
+    openAppLink(btn.link).then((ok) => ok || toast('Приложение не открылось. Установите его и нажмите ещё раз'))
   }
   const platIcon = (p: GPlatform, size = 26) => (rw && p.icon && rw.svgLibrary?.[p.icon] ? <Svg lib={rw.svgLibrary} k={p.icon} size={size} /> : <DeviceIcon k={p.key} size={size} />)
   const stepIcon = (s: GStep) => {

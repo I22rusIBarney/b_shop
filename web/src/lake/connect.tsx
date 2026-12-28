@@ -5,7 +5,7 @@ import DOMPurify from 'dompurify'
 import { get, type Subscription } from '../lib/api'
 import { useApp } from '../lib/app'
 import { plural } from '../lib/format'
-import { haptic, inTelegram, openAppLink, openLink } from '../lib/tg'
+import { haptic, openAppLink, openLink } from '../lib/tg'
 import { ErrorBox, PageLoader, copy, useLoad, useToast } from '../ui/kit'
 import { detect, fromManual, fromRemnawave, type GButton, type GPlatform, type Guide } from '../pages/Install'
 import { deviceArt } from './art'
@@ -81,11 +81,7 @@ export default function LakeConnect() {
     haptic('light')
     if (b.kind === 'copy') return copyLink(b.link)
     if (/^https?:/i.test(b.link)) return openLink(b.link)
-    openAppLink(b.link)
-    if (!inTelegram())
-      setTimeout(() => {
-        if (document.visibilityState === 'visible') toast('Приложение не открылось? Сначала установите его, потом нажмите ещё раз')
-      }, 1800)
+    openAppLink(b.link).then((ok) => ok || toast('Приложение не открылось. Установите его и нажмите ещё раз'))
   }
 
   const limit = sub.device_limit > 0 ? sub.device_limit + sub.extra_devices : 0

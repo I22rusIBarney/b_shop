@@ -174,15 +174,50 @@ export function openLink(url: string) {
   window.location.href = url
 }
 
-/** Opens an app link (happ://, v2raytun://…). Telegram only opens http(s) links, so inside Telegram
- *  the link goes through the shop's /open page in the browser, which forwards it to the app. */
-export function openAppLink(url: string) {
-  if (/^https?:/i.test(url)) return openLink(url)
-  if (webApp() && inTelegram()) {
-    openLink(`${location.origin}/open?to=${encodeURIComponent(url)}`)
-    return
+const viaBrowser = new Set<string>() // schemes that did not open directly on this visit
+
+/** Opens an app link (happ://, incy://…). Telegram.WebApp.openLink takes only http(s), but a link that asks for a new
+ *  window is handed by the Telegram apps straight to the system, so the VPN app opens without a browser in between.
+ *  Resolves to false when we are still in front a moment later: the app is not installed or this client is an exception.
+ *  The next press for the same scheme then goes through the shop's /open page in the browser. */
+export function openAppLink(url: string): Promise<boolean> {
+  if (/^https?:/i.test(url)) {
+    openLink(url)
+    return Promise.resolve(true)
   }
-  window.location.href = url
+  const scheme = url.split(':')[0].toLowerCase()
+  if (inTelegram() && viaBrowser.has(scheme)) {
+    openLink(`${location.origin}/open?to=${encodeURIComponent(url)}`)
+    return Promise.resolve(true)
+  }
+  const wait = 1800
+  const started = Date.now()
+  let left = false
+  const away = () => {
+    if (document.visibilityState === 'hidden') left = true
+  }
+  const blur = () => (left = true)
+  document.addEventListener('visibilitychange', away)
+  window.addEventListener('blur', blur)
+  if (inTelegram()) {
+    const a = document.createElement('a')
+    a.href = url
+    a.target = '_blank'
+    a.rel = 'noopener'
+    document.body.append(a)
+    a.click()
+    a.remove()
+  } else window.location.href = url
+  return new Promise((resolve) =>
+    setTimeout(() => {
+      document.removeEventListener('visibilitychange', away)
+      window.removeEventListener('blur', blur)
+      // Timers sleep while another app is in front, so a late one also means that we have been away.
+      const ok = left || Date.now() - started > wait + 1200
+      if (!ok) viaBrowser.add(scheme)
+      resolve(ok)
+    }, wait),
+  )
 }
 
 export function haptic(kind: 'success' | 'error' | 'light' = 'light') {
