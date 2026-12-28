@@ -72,6 +72,7 @@ func (f *fakePanel) CreateUser(_ context.Context, in remnawave.CreateUser) (*rem
 	f.creates++
 	u := &remnawave.User{ID: f.nextID, Username: in.Username, ShortUUID: fmt.Sprintf("s%d", f.nextID), Status: "ACTIVE",
 		ExpireAt: in.ExpireAt, TrafficLimitBytes: in.TrafficLimitBytes, TrafficLimitStrategy: in.TrafficLimitStrategy,
+		TelegramID: in.TelegramID, Description: &in.Description, CreatedAt: time.Now(),
 		Tag: in.Tag, HwidDeviceLimit: in.HwidDeviceLimit, ExternalSquadUUID: in.ExternalSquadUUID,
 		SubscriptionURL: fmt.Sprintf("https://sub.example/s%d", f.nextID)}
 	for _, id := range in.ActiveInternalSquads {

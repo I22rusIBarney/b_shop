@@ -24,6 +24,10 @@ type LoginMeta struct {
 	IP        string
 	// LinkTo attaches the login to an already signed-in customer instead of signing in.
 	LinkTo *int64
+	// StartParam carries the referral code of a browser link for logins that have none of their own.
+	StartParam string
+	// OAuthBrowser is the state cookie of the browser that started the redirect.
+	OAuthBrowser string
 }
 
 type Session struct {
@@ -38,6 +42,9 @@ var ErrIdentityTaken = &UserError{Msg: "этот способ входа уже 
 func (s *Service) Login(ctx context.Context, p *auth.Profile, meta LoginMeta) (*Session, error) {
 	var cust *store.Customer
 	created := false
+	if p.StartParam == "" {
+		p.StartParam = meta.StartParam
+	}
 	err := s.Store.Tx(ctx, func(tx pgx.Tx) error {
 		var err error
 		cust, created, err = s.resolveIdentity(ctx, tx, p, meta.LinkTo)
@@ -320,18 +327,22 @@ func (s *Service) VerifyEmailCode(ctx context.Context, rawEmail, code string, me
 		return nil, err
 	}
 	code = strings.TrimSpace(code)
-	rec, err := store.GetEmailCode(ctx, s.Store.Pool, email)
-	if err != nil || time.Now().After(rec.ExpiresAt) {
+	// The attempt is counted before the comparison, in one statement: parallel guesses cannot exceed the limit.
+	hash, err := store.TryEmailCode(ctx, s.Store.Pool, email, s.set().Auth.OTPMaxAttempts)
+	if errors.Is(err, store.ErrNotFound) {
+		if rec, err := store.GetEmailCode(ctx, s.Store.Pool, email); err == nil && time.Now().Before(rec.ExpiresAt) {
+			return nil, userErr("слишком много попыток, запросите новый код")
+		}
 		return nil, userErr("код истёк, запросите новый")
+	} else if err != nil {
+		return nil, err
 	}
-	if rec.Attempts >= s.set().Auth.OTPMaxAttempts {
-		return nil, userErr("слишком много попыток, запросите новый код")
-	}
-	if subtle.ConstantTimeCompare(rec.CodeHash, codeHash(email, code, s)) != 1 {
-		_ = store.BumpEmailAttempts(ctx, s.Store.Pool, email)
+	if subtle.ConstantTimeCompare(hash, codeHash(email, code, s)) != 1 {
 		return nil, userErr("неверный код")
 	}
-	_ = store.DeleteEmailCode(ctx, s.Store.Pool, email)
+	if ok, err := store.UseEmailCode(ctx, s.Store.Pool, email, hash); err != nil || !ok {
+		return nil, userErr("код уже использован, запросите новый")
+	}
 	return s.Login(ctx, &auth.Profile{Provider: "email", Subject: email, Email: email, Display: email}, meta)
 }
 
@@ -341,30 +352,30 @@ func (s *Service) oauthRedirect(provider string) string {
 	return s.Cfg.PublicURL + "/api/auth/oauth/" + provider + "/callback"
 }
 
-// OAuthStart returns the provider URL to redirect the browser to.
-func (s *Service) OAuthStart(ctx context.Context, provider string, linkTo *int64, returnTo string) (string, error) {
+// OAuthStart returns the provider URL to redirect the browser to and the state to keep in its cookie.
+func (s *Service) OAuthStart(ctx context.Context, provider string, linkTo *int64, returnTo, startParam string) (string, string, error) {
 	a := s.set().Auth
-	st := store.OAuthState{State: auth.RandomToken(24), Provider: provider, LinkTo: linkTo, ReturnTo: safeReturn(returnTo)}
+	st := store.OAuthState{State: auth.RandomToken(24), Provider: provider, LinkTo: linkTo, ReturnTo: safeReturn(returnTo), StartParam: truncate(startParam, 64)}
 	var url string
 	switch provider {
 	case "yandex":
 		if !a.YandexEnabled {
-			return "", userErr("вход через Яндекс отключён")
+			return "", "", userErr("вход через Яндекс отключён")
 		}
 		url = auth.Yandex{ClientID: a.YandexClientID, Secret: a.YandexSecret, RedirectURI: s.oauthRedirect("yandex")}.AuthURL(st.State)
 	case "vk":
 		if !a.VKEnabled {
-			return "", userErr("вход через VK отключён")
+			return "", "", userErr("вход через VK отключён")
 		}
 		st.Verifier = auth.RandomToken(48)
 		url = auth.VK{ClientID: a.VKClientID, Secret: a.VKSecret, RedirectURI: s.oauthRedirect("vk")}.AuthURL(st.State, st.Verifier)
 	default:
-		return "", userErr("неизвестный способ входа")
+		return "", "", userErr("неизвестный способ входа")
 	}
 	if err := store.PutOAuthState(ctx, s.Store.Pool, st); err != nil {
-		return "", err
+		return "", "", err
 	}
-	return url, nil
+	return url, st.State, nil
 }
 
 // OAuthCallback finishes the provider flow. returnTo is where the browser should land.
@@ -372,6 +383,11 @@ func (s *Service) OAuthCallback(ctx context.Context, provider, code, state, devi
 	st, err := store.TakeOAuthState(ctx, s.Store.Pool, state)
 	if err != nil || st.Provider != provider {
 		return nil, "/", userErr("ссылка входа устарела, попробуйте ещё раз")
+	}
+	// Linking must end in the browser that asked for it. Otherwise someone could send their own "link" address to a
+	// customer: one tap, and the customer's Yandex or VK would open the sender's account from then on.
+	if st.LinkTo != nil && subtle.ConstantTimeCompare([]byte(meta.OAuthBrowser), []byte(state)) != 1 {
+		return nil, st.ReturnTo, userErr("привязка начата в другом браузере — откройте кабинет здесь и повторите")
 	}
 	a := s.set().Auth
 	var p *auth.Profile
@@ -387,7 +403,7 @@ func (s *Service) OAuthCallback(ctx context.Context, provider, code, state, devi
 		s.Log.Warn("oauth exchange", "provider", provider, "err", err)
 		return nil, st.ReturnTo, userErr("не удалось войти, попробуйте ещё раз")
 	}
-	meta.LinkTo = st.LinkTo
+	meta.LinkTo, meta.StartParam = st.LinkTo, st.StartParam
 	sess, err := s.Login(ctx, p, meta)
 	return sess, st.ReturnTo, err
 }
@@ -401,13 +417,45 @@ func safeReturn(r string) string {
 
 // UnlinkIdentity removes a login method, keeping at least one.
 func (s *Service) UnlinkIdentity(ctx context.Context, customerID, identityID int64) error {
-	ids, err := store.ListIdentities(ctx, s.Store.Pool, customerID)
-	if err != nil {
-		return err
-	}
-	if len(ids) <= 1 {
-		return userErr("нельзя отвязать последний способ входа")
-	}
-	_, err = store.DeleteIdentity(ctx, s.Store.Pool, customerID, identityID)
-	return err
+	return s.Store.Tx(ctx, func(tx pgx.Tx) error {
+		c, err := store.GetCustomerForUpdate(ctx, tx, customerID)
+		if err != nil {
+			return err
+		}
+		ids, err := store.ListIdentities(ctx, tx, customerID)
+		if err != nil {
+			return err
+		}
+		var drop *store.Identity
+		for i := range ids {
+			if ids[i].ID == identityID {
+				drop = &ids[i]
+			}
+		}
+		if drop == nil {
+			return store.ErrNotFound
+		}
+		if len(ids) <= 1 {
+			return userErr("нельзя отвязать последний способ входа")
+		}
+		if _, err := store.DeleteIdentity(ctx, tx, customerID, identityID); err != nil {
+			return err
+		}
+		// Logins also match the account by its email, so an unlinked mailbox must leave the account as well —
+		// or whoever holds it would simply sign in again.
+		holds := func(i *store.Identity) bool {
+			return i.Provider != "telegram" && (strings.EqualFold(i.Subject, *c.Email) || strings.EqualFold(i.Display, *c.Email))
+		}
+		if c.Email != nil && holds(drop) {
+			for i := range ids {
+				if ids[i].ID != identityID && holds(&ids[i]) {
+					return nil // the same mailbox still signs in another way
+				}
+			}
+			if err := store.ClearCustomerEmail(ctx, tx, customerID); err != nil {
+				return err
+			}
+		}
+		return store.AddEvent(ctx, tx, customerID, "login_unlinked", map[string]string{"provider": drop.Provider}, nil)
+	})
 }

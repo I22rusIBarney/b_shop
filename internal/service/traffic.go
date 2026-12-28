@@ -27,11 +27,11 @@ type TrafficOffer struct {
 	UsedBytes   int64                  `json:"used_bytes"`
 	Unavailable string                 `json:"unavailable,omitempty"`
 	// Auto top-up: buy the chosen package with a saved card when AutoTopupAt % of the limit is used.
-	AutoAvailable    bool                       `json:"auto_available"` // packages exist and automatic charges are allowed
-	AutoTopup        bool                       `json:"auto_topup"`
-	AutoTopupPackage int                        `json:"auto_topup_package"`
-	AutoTopupAt      int                        `json:"auto_topup_at"`
-	SavedMethods     []store.PaymentMethod      `json:"saved_methods"`
+	AutoAvailable    bool                  `json:"auto_available"` // packages exist and automatic charges are allowed
+	AutoTopup        bool                  `json:"auto_topup"`
+	AutoTopupPackage int                   `json:"auto_topup_package"`
+	AutoTopupAt      int                   `json:"auto_topup_at"`
+	SavedMethods     []store.PaymentMethod `json:"saved_methods"`
 	// Until is when traffic bought now (or already bought) ends: the next reset of the plan.
 	Until      time.Time  `json:"until"`
 	ExtraUntil *time.Time `json:"extra_until,omitempty"`

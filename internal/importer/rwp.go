@@ -169,13 +169,6 @@ func Run(ctx context.Context, src, dst *pgxpool.Pool, opt Options) (*Report, err
 
 // ---- helpers ----
 
-func kopecks(rub *float64) int64 {
-	if rub == nil {
-		return 0
-	}
-	return int64(math.Round(*rub * 100))
-}
-
 func str(p *string) string {
 	if p == nil {
 		return ""

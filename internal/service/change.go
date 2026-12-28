@@ -318,10 +318,6 @@ func changeKind(m string) string {
 	return map[string]string{"upgrade": "Апгрейд", "convert": "Конвертация дней", "downgrade": "Даунгрейд", "admin": "Смена администратором"}[m]
 }
 
-func modeName(m string) string {
-	return map[string]string{"upgrade": "доплата", "convert": "конвертация", "downgrade": "понижение", "admin": "админ"}[m]
-}
-
 // switchPlan moves a subscription to another plan with the given expiry and re-applies plan limits in the panel.
 func (s *Service) switchPlan(ctx context.Context, db store.DB, c *store.Customer, sub *store.Subscription, plan *store.Plan, expire time.Time, username string) error {
 	if !plan.ExtraDevicesAllowed {
@@ -332,15 +328,20 @@ func (s *Service) switchPlan(ctx context.Context, db store.DB, c *store.Customer
 	return s.provisionExtendTo(ctx, db, c, sub, Grant{Plan: plan, Kind: sub.Kind, Username: username}, expire)
 }
 
-// addExtraDevices raises the device limit of a subscription by n bought slots.
-func (s *Service) addExtraDevices(ctx context.Context, db store.DB, sub *store.Subscription, n int) error {
+// addExtraDevices raises the device limit of a subscription by n bought slots; until is its expiry after that.
+func (s *Service) addExtraDevices(ctx context.Context, db store.DB, sub *store.Subscription, n int, until time.Time) error {
 	sub.ExtraDevices += n
 	if sub.RWUserID != nil {
 		limit := sub.TotalDevices()
-		if _, err := s.Panel.UpdateUser(ctx, remnawave.UpdateUser{ID: *sub.RWUserID, HwidDeviceLimit: &limit}); err != nil {
+		up := remnawave.UpdateUser{ID: *sub.RWUserID, HwidDeviceLimit: &limit}
+		if !until.Equal(sub.ExpiresAt) {
+			up.ExpireAt = &until
+		}
+		if _, err := s.Panel.UpdateUser(ctx, up); err != nil {
 			return fmt.Errorf("панель: %w", err)
 		}
 	}
+	sub.ExpiresAt = until
 	return store.UpdateSubscription(ctx, db, sub)
 }
 

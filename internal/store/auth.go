@@ -3,7 +3,10 @@ package store
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 type Identity struct {
@@ -114,13 +117,25 @@ func PutEmailCode(ctx context.Context, db DB, email string, hash []byte, ttl tim
 	return err
 }
 
-func BumpEmailAttempts(ctx context.Context, db DB, email string) error {
-	_, err := db.Exec(ctx, `UPDATE email_codes SET attempts=attempts+1 WHERE email=$1`, email)
-	return err
+// TryEmailCode spends one attempt and returns the hash to compare with; ErrNotFound: no live code or no attempts left.
+func TryEmailCode(ctx context.Context, db DB, email string, maxAttempts int) ([]byte, error) {
+	var hash []byte
+	err := db.QueryRow(ctx, `UPDATE email_codes SET attempts=attempts+1
+		WHERE email=$1 AND attempts < $2 AND expires_at > now() RETURNING code_hash`, email, maxAttempts).Scan(&hash)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return hash, err
 }
 
-func DeleteEmailCode(ctx context.Context, db DB, email string) error {
-	_, err := db.Exec(ctx, `DELETE FROM email_codes WHERE email=$1`, email)
+// UseEmailCode removes a matched code; false if a parallel request has already used it.
+func UseEmailCode(ctx context.Context, db DB, email string, hash []byte) (bool, error) {
+	tag, err := db.Exec(ctx, `DELETE FROM email_codes WHERE email=$1 AND code_hash=$2`, email, hash)
+	return tag.RowsAffected() == 1, err
+}
+
+func ClearCustomerEmail(ctx context.Context, db DB, customerID int64) error {
+	_, err := db.Exec(ctx, `UPDATE customers SET email=NULL WHERE id=$1`, customerID)
 	return err
 }
 
@@ -131,11 +146,13 @@ type OAuthState struct {
 	LinkTo    *int64    `db:"link_to"`
 	ReturnTo  string    `db:"return_to"`
 	CreatedAt time.Time `db:"created_at"`
+	// StartParam is the referral code the visitor came with.
+	StartParam string `db:"start_param"`
 }
 
 func PutOAuthState(ctx context.Context, db DB, st OAuthState) error {
-	_, err := db.Exec(ctx, `INSERT INTO oauth_states (state, provider, verifier, link_to, return_to) VALUES ($1,$2,$3,$4,$5)`,
-		st.State, st.Provider, st.Verifier, st.LinkTo, st.ReturnTo)
+	_, err := db.Exec(ctx, `INSERT INTO oauth_states (state, provider, verifier, link_to, return_to, start_param) VALUES ($1,$2,$3,$4,$5,$6)`,
+		st.State, st.Provider, st.Verifier, st.LinkTo, st.ReturnTo, st.StartParam)
 	return err
 }
 

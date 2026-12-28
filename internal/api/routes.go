@@ -173,7 +173,10 @@ func (s *Server) loginWidget(w http.ResponseWriter, r *http.Request) {
 			fields[k] = t.String()
 		}
 	}
-	sess, err := s.svc.LoginTelegramWidget(r.Context(), fields, meta(r))
+	m := meta(r)
+	m.StartParam = fields["start"]
+	delete(fields, "start") // ours, not part of the signed Telegram fields
+	sess, err := s.svc.LoginTelegramWidget(r.Context(), fields, m)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -190,6 +193,11 @@ func (s *Server) emailSend(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	// Per address too: from many IPs one could otherwise flood a mailbox or keep resetting the attempt counter.
+	if !s.limiter.allow("otp-mail|"+strings.ToLower(strings.TrimSpace(in.Email)), 10, time.Hour) {
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "на этот адрес уже отправлено много кодов, попробуйте через час"})
+		return
+	}
 	if err := s.svc.SendEmailCode(r.Context(), in.Email); err != nil {
 		s.fail(w, r, err)
 		return
@@ -202,12 +210,15 @@ func (s *Server) emailVerify(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Email string `json:"email"`
 		Code  string `json:"code"`
+		Start string `json:"start"`
 	}
 	if err := decode(r, &in); err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	sess, err := s.svc.VerifyEmailCode(r.Context(), in.Email, in.Code, meta(r))
+	m := meta(r)
+	m.StartParam = in.Start
+	sess, err := s.svc.VerifyEmailCode(r.Context(), in.Email, in.Code, m)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -216,28 +227,47 @@ func (s *Server) emailVerify(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, sess)
 }
 
+// oauthCookie ties a Yandex/VK redirect to the browser that started it.
+const oauthCookie = "bshop_oauth"
+
 func (s *Server) oauthStart(w http.ResponseWriter, r *http.Request) {
 	r = s.optionalAuth(r)
 	var in struct {
 		ReturnTo string `json:"return_to"`
+		Start    string `json:"start"`
 	}
 	_ = decode(r, &in)
 	var linkTo *int64
 	if c := customer(r); c != nil {
 		linkTo = &c.ID
 	}
-	u, err := s.svc.OAuthStart(r.Context(), r.PathValue("provider"), linkTo, in.ReturnTo)
+	u, state, err := s.svc.OAuthStart(r.Context(), r.PathValue("provider"), linkTo, in.ReturnTo, in.Start)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
+	http.SetCookie(w, &http.Cookie{Name: oauthCookie, Value: state, Path: "/api/auth/oauth", MaxAge: 15 * 60,
+		HttpOnly: true, Secure: !s.svc.Cfg.Dev, SameSite: http.SameSiteLaxMode})
 	writeJSON(w, http.StatusOK, map[string]string{"url": u})
 }
+
+// pageCSP for the cabinet and the admin panel. The session token is readable by scripts, so only our own code and
+// Telegram's SDK may run; nobody but Telegram's web clients may frame the pages (clickjacking on "Pay" and admin
+// buttons). 'unsafe-eval' is what Telegram's login widget needs for its data-onauth callback; the hash is the SDK tag's onerror in web/index.html.
+const pageCSP = "default-src 'self'; script-src 'self' https://telegram.org 'unsafe-eval' 'unsafe-hashes' 'sha256-mTnRetQJabimZJVrSkadY8dMJMUMnvhRaUwAvGzHSJk='; style-src 'self' 'unsafe-inline'; " +
+	"img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; " +
+	"connect-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:; " +
+	"frame-src https://oauth.telegram.org https://telegram.org; object-src 'none'; base-uri 'self'; form-action 'self'; " +
+	"frame-ancestors 'self' https://web.telegram.org https://*.telegram.org"
 
 // oauthCallback lands on the frontend with the session token in the URL fragment (never sent to servers or logs).
 func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	sess, ret, err := s.svc.OAuthCallback(r.Context(), r.PathValue("provider"), q.Get("code"), q.Get("state"), q.Get("device_id"), meta(r))
+	m := meta(r)
+	if c, err := r.Cookie(oauthCookie); err == nil {
+		m.OAuthBrowser = c.Value
+	}
+	sess, ret, err := s.svc.OAuthCallback(r.Context(), r.PathValue("provider"), q.Get("code"), q.Get("state"), q.Get("device_id"), m)
 	frag := url.Values{}
 	if err != nil {
 		var ue *service.UserError
@@ -527,6 +557,7 @@ func (s *Server) spa(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Security-Policy", pageCSP)
 	_, _ = w.Write(idx)
 }
 

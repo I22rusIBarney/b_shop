@@ -734,7 +734,7 @@ export interface Gift {
   plan_id: number | null
   title: string
   days: number
-  status: 'ready' | 'redeemed'
+  status: 'ready' | 'redeemed' | 'canceled'
   created_at: string
   redeemed_at: string | null
 }

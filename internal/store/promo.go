@@ -167,12 +167,13 @@ func InsertRedemption(ctx context.Context, db DB, r *Redemption) error {
 		r.PromoID, r.CustomerID, r.Status, r.PaymentID, r.SubscriptionID, r.Days).Scan(&r.ID, &r.CreatedAt)
 }
 
-// UseReservedDiscount marks the customer's reserved discount code as used by a payment.
-func UseReservedDiscount(ctx context.Context, db DB, customerID int64, code string, paymentID uuid.UUID, subID *int64) error {
-	_, err := db.Exec(ctx, `UPDATE promo_redemptions r SET status='used', used_at=now(), payment_id=$3, subscription_id=$4
+// UseReservedDiscount marks the customer's reserved discount code as used by a payment;
+// false means the code was not reserved any more.
+func UseReservedDiscount(ctx context.Context, db DB, customerID int64, code string, paymentID uuid.UUID, subID *int64) (bool, error) {
+	tag, err := db.Exec(ctx, `UPDATE promo_redemptions r SET status='used', used_at=now(), payment_id=$3, subscription_id=$4
 		FROM promo_codes p WHERE p.id=r.promo_id AND r.customer_id=$1 AND p.code=$2 AND r.status='reserved'`,
 		customerID, code, paymentID, subID)
-	return err
+	return tag.RowsAffected() > 0, err
 }
 
 func DeleteRedemption(ctx context.Context, db DB, id, customerID int64) error {

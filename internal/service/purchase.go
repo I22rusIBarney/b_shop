@@ -136,6 +136,8 @@ type BuyResult struct {
 
 // Buy validates a purchase, creates a local payment and a YooKassa payment.
 func (s *Service) Buy(ctx context.Context, c *store.Customer, req BuyRequest) (*BuyResult, error) {
+	// One order at a time: two parallel requests must not both use a one-time promo code or slip past the limits.
+	defer s.lock(fmt.Sprintf("buy:%d", c.ID))()
 	plan, err := store.GetPlan(ctx, s.Store.Pool, req.PlanID)
 	if err != nil {
 		return nil, userErr("тариф не найден")
@@ -212,6 +214,8 @@ func (s *Service) Buy(ctx context.Context, c *store.Customer, req BuyRequest) (*
 	if sub != nil {
 		p.SubscriptionID = &sub.ID
 		p.FromPlanID = sub.PlanID
+		priced := sub.ExtraDevices
+		p.PricedDevices = &priced
 	}
 	return s.startPayment(ctx, c, p, req.ReturnURL)
 }
@@ -507,6 +511,8 @@ func (s *Service) ApplyPayment(ctx context.Context, id uuid.UUID) error {
 		sub  *store.Subscription
 		rcpt *store.Customer // buy_for: who got the subscription
 		gift *store.Gift
+		// The code was already spent by another order that was open at the same time.
+		promoReused bool
 	)
 	err := s.Store.Tx(ctx, func(tx pgx.Tx) error {
 		var err error
@@ -529,6 +535,18 @@ func (s *Service) ApplyPayment(ctx context.Context, id uuid.UUID) error {
 		if err != nil {
 			return err
 		}
+		dim := s.set().General.DaysInMonth
+		// The plan the subscription is on right now, at this customer's prices (nil if unknown).
+		current := func(sb *store.Subscription) *store.Plan {
+			if sb.PlanID == nil {
+				return nil
+			}
+			cur, err := store.GetPlan(ctx, tx, *sb.PlanID)
+			if err != nil {
+				return nil
+			}
+			return personalPlan(cur, cust)
+		}
 		g := Grant{Plan: plan, Kind: "paid", Days: pay.Days, ExtraDevices: pay.ExtraDevices,
 			Username: fmt.Sprintf("u%d_%s", cust.ID, strings.ReplaceAll(pay.ID.String(), "-", "")[:10])}
 		switch pay.Operation {
@@ -541,10 +559,11 @@ func (s *Service) ApplyPayment(ctx context.Context, id uuid.UUID) error {
 			}
 			sub, err = store.GetSubscriptionForUpdate(ctx, tx, *pay.SubscriptionID)
 			if err == nil {
+				until := renewExpiry(sub, current(sub), personalPlan(plan, cust), pay, dim)
 				if sub.PlanID == nil || *sub.PlanID != plan.ID {
 					sub.ExtraDevices = 0 // trial/free turned into another plan
 				}
-				err = s.provisionExtend(ctx, tx, cust, sub, g)
+				err = s.provisionExtendTo(ctx, tx, cust, sub, g, until)
 			}
 		case "change":
 			if pay.SubscriptionID == nil {
@@ -553,11 +572,12 @@ func (s *Service) ApplyPayment(ctx context.Context, id uuid.UUID) error {
 			sub, err = store.GetSubscriptionForUpdate(ctx, tx, *pay.SubscriptionID)
 			if err == nil {
 				before := daysLeft(sub.ExpiresAt)
-				err = s.switchPlan(ctx, tx, cust, sub, plan, sub.ExpiresAt, g.Username)
+				until := upgradeExpiry(sub, current(sub), personalPlan(plan, cust), pay, dim)
+				err = s.switchPlan(ctx, tx, cust, sub, plan, until, g.Username)
 				if err == nil {
 					pid := pay.ID
 					err = store.InsertPlanChange(ctx, tx, &store.PlanChange{CustomerID: cust.ID, SubscriptionID: &sub.ID,
-						FromPlanID: pay.FromPlanID, ToPlanID: &plan.ID, Mode: "upgrade", DaysBefore: before, DaysAfter: before, PaymentID: &pid})
+						FromPlanID: pay.FromPlanID, ToPlanID: &plan.ID, Mode: "upgrade", DaysBefore: before, DaysAfter: daysLeft(sub.ExpiresAt), PaymentID: &pid})
 				}
 			}
 		case "buy_for":
@@ -578,7 +598,11 @@ func (s *Service) ApplyPayment(ctx context.Context, id uuid.UUID) error {
 			}
 			sub, err = store.GetSubscriptionForUpdate(ctx, tx, *pay.SubscriptionID)
 			if err == nil {
-				err = s.addExtraDevices(ctx, tx, sub, pay.ExtraDevices)
+				until := sub.ExpiresAt
+				if cur := current(sub); cur != nil {
+					until = devicesExpiry(sub, cur, pay, dim)
+				}
+				err = s.addExtraDevices(ctx, tx, sub, pay.ExtraDevices, until)
 			}
 		default:
 			err = fmt.Errorf("operation %s not supported", pay.Operation)
@@ -594,9 +618,11 @@ func (s *Service) ApplyPayment(ctx context.Context, id uuid.UUID) error {
 			return err
 		}
 		if pay.PromoCode != "" {
-			if err := store.UseReservedDiscount(ctx, tx, cust.ID, pay.PromoCode, pay.ID, subID); err != nil {
+			fresh, err := store.UseReservedDiscount(ctx, tx, cust.ID, pay.PromoCode, pay.ID, subID)
+			if err != nil {
 				return err
 			}
+			promoReused = !fresh
 		}
 		// A method saved with this payment turns autopay on for the subscription.
 		if pay.PaymentMethodID != nil && s.set().Payments.AutopayEnabled && sub != nil && sub.Kind == "paid" {
@@ -623,6 +649,10 @@ func (s *Service) ApplyPayment(ctx context.Context, id uuid.UUID) error {
 	}
 	if pay == nil {
 		return nil
+	}
+	if promoReused {
+		s.event(ctx, "payment_error", cust, map[string]any{"error": fmt.Sprintf(
+			"Промокод %s применён повторно: клиент открыл несколько заказов со скидкой и оплатил больше одного. Покупка выдана.", pay.PromoCode)})
 	}
 	if pay.Operation == "gift" || pay.Operation == "buy_for" {
 		s.afterGiftPurchase(ctx, cust, rcpt, pay, sub, gift)
@@ -755,6 +785,9 @@ func (s *Service) onRefund(ctx context.Context, p *store.Payment, refundID strin
 	// so a later webhook or reconciliation cannot grant it.
 	prev, err := store.MarkRefunded(ctx, s.Store.Pool, p.ID)
 	if err != nil {
+		return err
+	}
+	if err := store.CancelGiftOf(ctx, s.Store.Pool, p.ID); err != nil {
 		return err
 	}
 	if prev == "succeeded" {

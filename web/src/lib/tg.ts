@@ -124,6 +124,27 @@ export function startParam(): string {
   return data.get('start_param') || new URLSearchParams(window.location.search).get('startapp') || ''
 }
 
+const REF_KEY = 'bshop.ref'
+
+/** Код из ссылки друга для браузера (?startapp=ref_…): хранится до входа — по пути к нему адрес меняется. */
+export function keepRef() {
+  const p = new URLSearchParams(window.location.search).get('startapp') || ''
+  if (!/^ref_[A-Za-z0-9]{4,16}$/.test(p)) return
+  try {
+    localStorage.setItem(REF_KEY, p)
+  } catch {
+    /* без хранилища приглашение просто не запомнится */
+  }
+}
+
+export function savedRef(): string {
+  try {
+    return localStorage.getItem(REF_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
 export function ready() {
   const w = webApp()
   if (!w) return

@@ -38,6 +38,7 @@ const eventName: Record<string, string> = {
   registered: 'Регистрация',
   login: 'Вход',
   login_linked: 'Привязан способ входа',
+  login_unlinked: 'Отвязан способ входа',
   payment_created: 'Создан платёж',
   purchase: 'Покупка',
   trial: 'Пробный период',
@@ -109,6 +110,7 @@ function eventText(e: Event) {
     case 'login':
     case 'registered':
     case 'login_linked':
+    case 'login_unlinked':
       return providerName[d.provider] || d.provider || ''
     default:
       return ''

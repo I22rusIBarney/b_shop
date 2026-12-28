@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -295,6 +296,9 @@ func (s *Service) applyImport(j *importJob, botID int64, wipe bool) {
 	j.set(func(st *ImportState) { st.Report, st.Error = rep, "" })
 	j.logf("Данные перенесены: клиентов %d, подписок %d, платежей %d", rep.Counts["клиенты"], rep.Counts["подписки"], rep.Counts["платежи"])
 	s.dropImportDB(ctx)
+	if n := s.PauseAutopayAfterImport(ctx); n > 0 {
+		j.logf("%s", AutopayPausedNote(n))
+	}
 	if s.Cfg.RemnawaveURL != "" {
 		j.logf("Обновляю подписки из панели Remnawave…")
 		n, problems, err := s.SyncFromPanel(ctx, func(done, total int) {
@@ -317,6 +321,35 @@ func (s *Service) applyImport(j *importJob, botID int64, wipe bool) {
 	}
 	j.logf("Готово")
 	j.set(func(st *ImportState) { st.Stage = "done" })
+}
+
+// PauseAutopayAfterImport switches automatic charges off when the import brought subscriptions with autopay: the old
+// bot is usually still running and would charge the same cards, so the owner turns them on when it is stopped.
+// Returns the number of such subscriptions (0 = nothing was changed).
+func (s *Service) PauseAutopayAfterImport(ctx context.Context) int {
+	var n int
+	if err := s.Store.Pool.QueryRow(ctx, `SELECT count(*) FROM subscriptions WHERE autopay`).Scan(&n); err != nil || n == 0 {
+		return 0
+	}
+	p := s.set().Payments
+	if !p.AutopayEnabled {
+		return 0
+	}
+	p.AutopayEnabled = false
+	raw, err := json.Marshal(p)
+	if err == nil {
+		err = s.Settings.Update(ctx, "payments", raw)
+	}
+	if err != nil {
+		s.Log.Error("pause autopay after import", "err", err)
+		return 0
+	}
+	return n
+}
+
+func AutopayPausedNote(n int) string {
+	return fmt.Sprintf("Автопродление выключено (подписок с ним: %d), чтобы карты клиентов не списывались дважды — здесь и в старом боте. "+
+		"Когда старый бот будет остановлен, включите: Настройки → Оплата.", n)
 }
 
 // ImportCancel drops the scratch database and forgets the upload.

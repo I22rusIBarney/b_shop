@@ -110,7 +110,7 @@ function GiftCard({ g }: { g: GiftItem }) {
     <div className={ready ? 'card stack gift-card' : 'card stack gift-card used'}>
       <div className="spread">
         <b>{g.title}</b>
-        <span className={ready ? 'badge accent' : 'badge'}>{ready ? 'Не активирован' : 'Активирован'}</span>
+        <span className={ready ? 'badge accent' : 'badge'}>{ready ? 'Не активирован' : g.status === 'canceled' ? 'Отменён' : 'Активирован'}</span>
       </div>
       <div className="small muted">
         {g.days} {plural(g.days, 'день', 'дня', 'дней')} · куплен {date(g.created_at)}

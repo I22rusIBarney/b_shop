@@ -45,8 +45,6 @@ type TriggerInfo struct {
 	Vars   []string `json:"vars"`
 }
 
-var baseVars = []string{"first_name", "name", "referral_link", "promo:20"}
-
 var Triggers = []TriggerInfo{
 	{"recently_expired", "event", "Недавно истекла подписка", "Платная подписка закончилась, новой нет", []string{"plan_name"}},
 	{"abandoned_cart", "event", "Брошенная корзина", "Счёт создан, но не оплачен и отменён", []string{"plan_name"}},
