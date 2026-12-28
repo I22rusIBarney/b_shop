@@ -14,15 +14,29 @@ import (
 	"bshop/internal/store"
 )
 
+// jsonInt reads a number the way Python writes it: 5, 1798.52 or null.
+type jsonInt int64
+
+func (n *jsonInt) UnmarshalJSON(b []byte) error {
+	var f *float64
+	if err := json.Unmarshal(b, &f); err != nil {
+		return err
+	}
+	if f != nil {
+		*n = jsonInt(*f)
+	}
+	return nil
+}
+
 // GuardFinding is one suspicious subscription as the guard in BobrNet sees it.
 type GuardFinding struct {
 	Key     string   `json:"key"`
 	Name    string   `json:"name"`
-	Score   int      `json:"score"`
+	Score   jsonInt  `json:"score"`
 	Level   string   `json:"level"` // warn | crit
-	Devices int      `json:"devices"`
-	IPs     int      `json:"ips"`
-	Limit   *int     `json:"limit"`
+	Devices jsonInt  `json:"devices"`
+	IPs     jsonInt  `json:"ips"`
+	Limit   *jsonInt `json:"limit"`
 	Reasons []string `json:"reasons"`
 	AI      string   `json:"ai"`
 	OK      bool     `json:"ok"` // "all right" by the owner or by the AI
@@ -38,8 +52,8 @@ type GuardReport struct {
 	Enabled bool           `json:"enabled"` // connected in the settings
 	On      bool           `json:"on"`      // the guard itself is switched on in BobrNet
 	Group   string         `json:"group"`
-	At      int64          `json:"at"`
-	Users   int            `json:"users"`
+	At      jsonInt        `json:"at"`
+	Users   jsonInt        `json:"users"`
 	Error   string         `json:"error,omitempty"`
 	Found   []GuardFinding `json:"found"`
 }
@@ -76,7 +90,7 @@ func (s *Service) fetchGuard(ctx context.Context, base, key string) (*GuardRepor
 	}
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized:
-		return nil, userErr("ключ не подошёл: создайте новый в BobrNet, «Страж» → группа → «Для магазина»")
+		return nil, userErr("ключ не подошёл: создайте новый код в BobrNet, «Страж» → группа → «Для магазина»")
 	case resp.StatusCode == http.StatusNotFound:
 		return nil, userErr("по этому адресу нет Стража: проверьте адрес и обновите BobrNet до 3.8.3")
 	case resp.StatusCode != http.StatusOK:
@@ -84,6 +98,10 @@ func (s *Service) fetchGuard(ctx context.Context, base, key string) (*GuardRepor
 	}
 	rep := &GuardReport{}
 	if err := json.Unmarshal(raw, rep); err != nil {
+		if json.Valid(raw) {
+			s.Log.Error("guard: unexpected answer", "err", err)
+			return nil, userErr("BobrNet ответил непонятно: обновите магазин и BobrNet")
+		}
 		return nil, userErr("по этому адресу отвечает не BobrNet")
 	}
 	return rep, nil

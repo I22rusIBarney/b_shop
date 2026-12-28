@@ -14,6 +14,13 @@ type Guard struct {
 }
 
 func (g *Guard) Validate() error {
+	// BobrNet gives one code: address#key. It may land in either field.
+	for _, v := range []string{g.Key, g.URL} {
+		if addr, key, ok := strings.Cut(strings.TrimSpace(v), "#"); ok && strings.HasPrefix(addr, "https://") && key != "" {
+			g.URL, g.Key = addr, key
+			break
+		}
+	}
 	g.URL = strings.TrimRight(strings.TrimSpace(g.URL), "/")
 	g.Key = strings.TrimSpace(g.Key)
 	if g.URL == "" && g.Key == "" && !g.Enabled {
@@ -24,7 +31,7 @@ func (g *Guard) Validate() error {
 		return errors.New("адрес: нужен вида https://bnodes.ваш-домен")
 	}
 	if g.Enabled && g.Key == "" {
-		return errors.New("вставьте ключ из BobrNet: «Страж» → группа → «Для магазина»")
+		return errors.New("вставьте код из BobrNet: «Страж» → группа → «Для магазина»")
 	}
 	return nil
 }

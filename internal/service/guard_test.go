@@ -25,19 +25,19 @@ func TestGuardMatchesCustomers(t *testing.T) {
 			w.WriteHeader(401)
 			return
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"group": "BobrGO", "on": true, "at": 5, "found": []map[string]any{
+		_ = json.NewEncoder(w).Encode(map[string]any{"group": "BobrGO", "on": true, "at": 1798501780.527, "users": nil, "found": []map[string]any{
 			{"key": strconv.FormatInt(*sub.RWUserID, 10), "name": "x", "level": "crit", "reasons": []string{"сверх лимита"}, "limit": 1},
 			{"key": "someone", "name": "stranger", "level": "warn", "reasons": []string{"r"}, "limit": nil}}})
 	}))
 	defer srv.Close()
 	e.svc.GuardClient = srv.Client()
-	mustSet(t, e, "guard", `{"enabled":true,"url":"`+srv.URL+`/","key":"good"}`)
+	mustSet(t, e, "guard", `{"enabled":true,"url":"","key":" `+srv.URL+`#good "}`) // one code for both fields
 	for range 3 {
 		rep, err := e.svc.Guard(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if rep.Found[0].CustomerID != c.ID || rep.Found[0].SubscriptionID != sub.ID || rep.Found[1].CustomerID != 0 {
+		if rep.Found[0].CustomerID != c.ID || rep.Found[0].SubscriptionID != sub.ID || rep.Found[1].CustomerID != 0 || rep.At != 1798501780 {
 			t.Fatalf("%+v", rep.Found)
 		}
 	}

@@ -296,13 +296,13 @@ const pages: Record<string, { title: string; sections: SectionSpec[] }> = {
       {
         key: 'guard',
         title: 'Связь с BobrNet',
-        about: 'Страж в BobrNet ищет тех, кто пользуется сверх лимита или перепродаёт подписку. Магазин показывает его выводы здесь и в карточке клиента, сам ничего не отключает. Адрес и ключ: BobrNet → «Страж» → группа → «Для магазина».',
+        about: 'Страж в BobrNet ищет тех, кто пользуется сверх лимита или перепродаёт подписку. Магазин показывает его выводы здесь и в карточке клиента, сам ничего не отключает. Код: BobrNet → «Страж» → группа → «Для магазина» → «Создать код».',
         test: 'guard',
         custom: 'guard',
         fields: [
           { k: 'enabled', label: 'Показывать выводы Стража', type: 'bool' },
-          { k: 'url', label: 'Адрес BobrNet', hint: 'https://…', type: 'text' },
-          { k: 'key', label: 'Ключ', type: 'secret' },
+          { k: 'key', label: 'Код подключения', hint: 'Вставьте код целиком, адрес подставится сам', type: 'secret' },
+          { k: 'url', label: 'Адрес BobrNet', type: 'text' },
         ],
       },
     ],
@@ -503,7 +503,11 @@ function SectionForm({ spec }: { spec: SectionSpec }) {
         <Spinner />
       </div>
     )
-  const set = (k: string, val: any) => setV({ ...v, [k]: val })
+  const set = (k: string, val: any) => {
+    // Код из BobrNet — это «адрес#ключ»: раскладываем по полям и сразу включаем.
+    const code = spec.key === 'guard' && typeof val === 'string' ? /^\s*(https:\/\/[^\s#]+)#(\S+)\s*$/.exec(val) : null
+    setV(code ? { ...v, url: code[1], key: code[2], enabled: true } : { ...v, [k]: val })
+  }
   const dirty = JSON.stringify(v) !== JSON.stringify(data.data)
 
   const save = () =>
