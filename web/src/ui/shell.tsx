@@ -86,7 +86,7 @@ export function Brand({ always }: { always?: boolean }) {
 const startRoutes: Record<string, string> = { plans: '/buy', buy: '/buy', referrals: '/referral', referral: '/referral', support: '/support', news: '/news', profile: '/profile' }
 let startHandled = false
 
-function useStartRoute() {
+export function useStartRoute() {
   const nav = useNavigate()
   useEffect(() => {
     if (startHandled) return

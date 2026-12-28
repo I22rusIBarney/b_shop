@@ -1,0 +1,191 @@
+/* Вид «Озеро»: уровень воды показывает, сколько осталось подписки. Всё внутри html.lake, админку не трогает. */
+@import '@fontsource/dela-gothic-one/cyrillic-400.css';
+@import '@fontsource/dela-gothic-one/latin-400.css';
+@import '@fontsource/onest/cyrillic-400.css';
+@import '@fontsource/onest/latin-400.css';
+@import '@fontsource/onest/cyrillic-500.css';
+@import '@fontsource/onest/latin-500.css';
+@import '@fontsource/onest/cyrillic-600.css';
+@import '@fontsource/onest/latin-600.css';
+@import '@fontsource/onest/latin-ext-600.css';
+
+/* Линия воды в px от верха сцены. Зарегистрирована, чтобы вода, бобр и цвет букв двигались одной анимацией. */
+@property --y { syntax: '<length>'; inherits: true; initial-value: 400px; }
+
+html.lake {
+  --sky: #0f4742; --pine: #0b3935; --water: #ff9f1c; --wave: #c96a08; --cream: #fff1dc; --ink: #1b1005; --log: #5a2d12;
+  --big: 'Dela Gothic One', 'Nunito', sans-serif; --ui: 'Onest', -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* старые страницы внутри нового вида берут цвета отсюда (applyBranding пишет их инлайном) */
+  --bg: #0f4742 !important; --surface-solid: #0b3935 !important; --text: #fff1dc !important; --muted: #c5d3c9 !important;
+  --accent: #ff9f1c !important; --accent-ink: #1b1005 !important; --card-alpha: 100% !important; --card-blur: 0px !important;
+  --font: var(--ui); --display: var(--big);
+}
+html.lake body { background: var(--sky); font-family: var(--ui); letter-spacing: 0; overscroll-behavior-y: none; }
+html.lake { font-synthesis: none; }
+html.lake :focus-visible { outline: 3px solid var(--cream); outline-offset: 2px; box-shadow: 0 0 0 5px var(--ink); }
+
+/* ── баннеры ── */
+html.lake .cab-banners { margin: 8px 0 0; }
+html.lake .cab-banner { border: 0; border-radius: 0; background: var(--pine); box-shadow: none; padding: 10px 44px 10px 14px; gap: 10px; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.lake .cab-banner-ico { display: none; }
+html.lake .cab-banner-body b { font-size: 16px; }
+html.lake .cab-banner-body span { font-size: 14px; color: var(--cream); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+html.lake .cab-banner-btn { min-height: 40px; border: 0; border-radius: 0; background: var(--cream); color: var(--ink); font-size: 15px; }
+html.lake .cab-banner-x { top: 0; right: 0; width: 44px; height: 44px; border: 0; border-radius: 0; background: none; color: var(--cream); }
+
+/* ── сцена ── */
+.lk { --y: 400px; position: relative; min-height: var(--tg-viewport-stable-height, 100dvh); display: flex; overflow: hidden; background: var(--sky); color: var(--cream);
+  font: 500 17px/1.4 var(--ui); transition: --y .75s cubic-bezier(.3, 1.25, .5, 1), background-color .6s; }
+.lk.still { transition: none; }
+.lk.bad { --sky: #8e2418; --pine: #741b11; }
+.lk-hills { position: absolute; left: 0; right: 0; bottom: 0; height: 444px; background: var(--pine); transition: background-color .6s;
+  -webkit-mask: url(/lake/hills.svg) repeat-x 50% 100% / 390px 444px; mask: url(/lake/hills.svg) repeat-x 50% 100% / 390px 444px; }
+.lk-water { position: absolute; left: 0; right: 0; top: 0; height: 100%; background: var(--water); transform: translateY(var(--y)); }
+.lk-water i { position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 30px; background: url(/lake/wave.svg) repeat-x 0 100%; animation: lk-a 3.2s steps(16) infinite; }
+.lk-water i:first-child { background-image: url(/lake/wave-back.svg); animation: lk-b 5s steps(16) infinite; }
+@keyframes lk-a { to { background-position-x: -96px; } }
+@keyframes lk-b { from { background-position-x: -96px; } to { background-position-x: 0; } }
+.lk-dry { position: absolute; left: 0; right: 0; bottom: 0; background: url(/lake/bottom.webp) repeat-x 50% 0 / 576px 288px, #3b1d0c; image-rendering: pixelated; }
+
+.lk-col { position: relative; width: 100%; max-width: 460px; margin: 0 auto; padding: calc(12px + var(--top-inset)) 20px calc(20px + var(--safe-bottom)); display: flex; flex-direction: column; }
+.lk-pet { position: absolute; left: 50%; top: 0; width: min(100%, 460px); height: 0; margin-left: calc(min(100%, 460px) / -2); pointer-events: none; }
+.lk-pet > div { position: absolute; right: -7px; top: -108px; width: 170.667px; height: 170.667px; transform: translateY(var(--y)); }
+.lk-pet.narrow > div { right: -20px; }
+.lk-pet.left > div { right: auto; left: 0; }
+.lk-pet.on > div { transform: translateY(var(--stand)); top: -142px; }
+.lk-pet.on.full > div { top: -157px; }
+.lk-pet span { position: absolute; inset: 0; animation: lk-bob 2.4s steps(4) infinite; }
+.lk-pet.on span { animation: none; }
+.lk-pet img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lk-pet img + img { opacity: 0; animation: lk-blink 4.5s steps(1) infinite; }
+.lk-pet.wave img + img { animation: lk-hey .7s steps(1) infinite; }
+@keyframes lk-bob { 50% { transform: translateY(8px); } }
+@keyframes lk-blink { 0%, 95% { opacity: 0; } 96%, 99% { opacity: 1; } }
+@keyframes lk-hey { 0%, 49% { opacity: 0; } 50%, 100% { opacity: 1; } }
+.lk-splash { position: absolute; left: 50%; top: -140px; width: 180px; height: 180px; margin-left: -120px; transform: translateY(var(--y)); pointer-events: none;
+  background: url(/lake/splash.webp) 0 0 / 1080px 180px no-repeat; image-rendering: pixelated; animation: lk-splash .9s steps(6) .35s both; }
+@keyframes lk-splash { from { background-position-x: 0; } to { background-position-x: -1080px; } }
+
+/* Текст, который темнеет под водой: граница цвета стоит на линии воды. --o — верх элемента, его считает Scene. */
+.two { --o: 0px; background: linear-gradient(var(--cream) calc(var(--y) - var(--o) - 6px), var(--ink) 0); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: var(--cream); }
+
+/* ── буквы ── */
+.lk h1, .lk .h { margin: 0; font: 400 clamp(29px, 9.6vw, 38px)/1.12 var(--big); letter-spacing: -.01em; text-wrap: balance; overflow-wrap: break-word; }
+.lk .huge { font: 400 min(41vw, 22svh, 178px)/1 var(--big); letter-spacing: -.03em; white-space: nowrap; margin-left: -5px; padding: .02em .04em .02em 0; }
+.lk .huge.d3 { font-size: min(33vw, 18svh, 138px); }
+.lk .huge.d4 { font-size: min(25vw, 15svh, 104px); }
+.lk .unit { font: 400 29px/1.2 var(--big); }
+.lk .lead { font-size: 19px; }
+.lk .sub { font-size: 17.5px; margin-top: 4px; }
+.lk p { margin: 0; }
+.lk .sub[data-m=note] { max-width: calc(100% - 128px); }
+.lk .under { color: var(--ink); }
+
+/* ── шапка ── */
+.lk-top { display: flex; align-items: center; justify-content: space-between; min-height: 44px; gap: 10px; }
+.lk-brand { font: 400 20px/1 var(--big); }
+.lk-back { width: 44px; height: 44px; margin-left: -12px; padding: 0; border: 0; background: none; color: var(--cream); display: grid; place-items: center; cursor: pointer; }
+.lk-link { min-height: 44px; display: inline-flex; align-items: center; padding: 0 2px; border: 0; background: none; font: 600 16px/1.2 var(--ui); color: inherit; text-decoration: underline; text-underline-offset: 5px; cursor: pointer; }
+.lk-link:hover { color: inherit; }
+.lk .lk-link.under, .lk .lk-link.under:hover { color: var(--ink); }
+.lk a { color: inherit; }
+
+/* ── кнопки ── */
+.lk-btn { --bg-b: var(--cream); position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 58px; padding: 8px 14px; border: 0; background: var(--bg-b); color: var(--ink) !important; font: 600 18px/1.25 var(--ui); text-align: center; text-decoration: none !important; cursor: pointer;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, calc(100% - 6px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 6px), 0 calc(100% - 6px), 0 6px, 6px 6px); }
+.lk-btn.dark { --bg-b: var(--ink); color: var(--cream) !important; }
+.lk-btn:active { transform: translateY(2px); }
+.lk-btn:disabled { opacity: 1; background: color-mix(in srgb, var(--bg-b) 72%, var(--water)); cursor: default; }
+.lk-btn:focus-visible { clip-path: none; }
+.lk-acts { display: flex; flex-direction: column; gap: 10px; }
+.lk-push { flex: 1 1 auto; min-height: 18px; }
+.lk-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 10px -6px -6px; }
+.lk-nav a, .lk-nav button { position: relative; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: none; color: var(--ink); font: 600 16px/1.2 var(--ui); text-decoration: none; cursor: pointer; }
+.lk-dot { min-width: 20px; height: 20px; padding: 0 5px; display: inline-grid; place-items: center; background: #8e2418; color: var(--cream); font: 600 13px/1 var(--ui); }
+.lk-note { align-self: flex-start; padding: 10px 16px; background: var(--cream); color: var(--ink); font-weight: 600; }
+.lk-pick { align-self: flex-start; }
+
+/* ── брёвна ── */
+.lk-logs { display: flex; flex-direction: column; gap: 13px; }
+.lk-log { display: flex; align-items: center; gap: 12px; width: calc(100% - 7px); min-height: 76px; padding: 8px 6px 8px 10px; border: solid transparent; border-width: 0 30px; border-image: url(/lake/log.webp) 0 80 fill / 0 32px stretch;
+  background: none; color: var(--cream) !important; font: 400 15px/1.35 var(--ui); text-align: left; text-decoration: none !important; image-rendering: pixelated; }
+button.lk-log, a.lk-log { cursor: pointer; }
+button.lk-log:active, a.lk-log:active { transform: translateY(3px); }
+.lk-log:nth-child(even) { margin-left: 7px; }
+.lk-log b { display: block; font-weight: 600; font-size: 18px; line-height: 1.25; overflow-wrap: anywhere; }
+.lk-log .t { flex: 1; min-width: 0; }
+.lk-log small { display: block; margin-top: 1px; font-size: 15px; color: #ffd9a8; }
+.lk-log > img { width: 52px; height: 52px; margin: 0 -8px 0 -6px; flex: none; }
+.lk-free { min-height: 58px; display: grid; place-items: center; border: 3px dashed var(--ink); color: var(--ink); font-weight: 600; text-align: center; padding: 6px; }
+.lk-sw { width: 54px; height: 30px; flex: none; padding: 3px; background: var(--ink); display: flex; }
+.lk-sw::after { content: ''; width: 24px; height: 24px; background: var(--cream); transition: transform .15s; }
+.lk-sw.on { background: var(--wave); }
+.lk-sw.on::after { transform: translateX(24px); }
+
+/* ── плитки ── */
+.lk-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(58px, 1fr); gap: 6px; margin: 0 -20px; padding: 4px 20px; overflow-x: auto; scrollbar-width: none; }
+.lk-tiles::-webkit-scrollbar { display: none; }
+.lk-tile { height: 92px; padding: 6px 0 0; border: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 1px; background: var(--ink); color: var(--cream); font: 600 15px/1.3 var(--ui); cursor: pointer;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, calc(100% - 6px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 6px), 0 calc(100% - 6px), 0 6px, 6px 6px); }
+.lk-tile span { width: 52px; height: 58px; overflow: hidden; }
+.lk-tile img { width: 92px; height: 92px; max-width: none; margin: -3px -20px 0; }
+.lk-tile.text { height: 58px; justify-content: center; padding: 0 4px; font-size: 16px; }
+.lk-tile.on { background: var(--cream); color: var(--ink); }
+.lk-tile:focus-visible { clip-path: none; outline-offset: -4px; }
+
+/* ── шкала продления ── */
+.lk-scale { position: relative; flex: 1 1 165px; min-height: 165px; margin: 116px 0 26px; touch-action: none; }
+.lk-tick { position: absolute; right: -20px; height: 44px; margin-bottom: -22px; padding: 0 20px 0 24px; border: 0; background: none; display: flex; align-items: center; gap: 10px; font: 500 16px/1 var(--ui); color: var(--cream); white-space: nowrap; cursor: pointer; }
+.lk-tick::after { content: ''; width: 18px; height: 6px; background: currentColor; }
+.lk-tick.low { color: var(--ink); }
+.lk-tick.on { font-weight: 600; font-size: 19px; margin-bottom: 6px; color: var(--cream); }
+.lk-tick.on::after { width: 36px; }
+.lk-grab { position: absolute; left: -20px; width: 200px; height: 160px; margin-bottom: -46px; border: 0; background: none; touch-action: none; cursor: grab; }
+.lk-arrow { position: absolute; left: 156px; margin-bottom: 26px; }
+.lk-price { font: 400 38px/1.1 var(--big); color: var(--ink); white-space: nowrap; }
+.lk-price small { font: 500 16px/1 var(--ui); margin-left: 10px; }
+.lk-price s { font: 500 17px/1 var(--ui); margin-left: 8px; }
+.lk-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--ink); }
+.lk-step { display: flex; align-items: center; gap: 4px; font: 400 22px/1 var(--big); }
+.lk-step button { width: 44px; height: 44px; border: 0; background: var(--ink); color: var(--cream); font: 600 22px/1 var(--ui); cursor: pointer; }
+.lk-step button:disabled { opacity: .45; }
+.lk-step output { min-width: 44px; text-align: center; }
+.lk-toggle { width: 100%; min-height: 44px; border: 0; padding: 0; background: none; text-align: left; font: 500 16px/1.3 var(--ui); cursor: pointer; }
+
+.lk-num2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); color: var(--ink); font-weight: 600; }
+.lk-num2 b { display: block; font: 400 58px/1.1 var(--big); }
+.lk-qr { align-self: center; padding: 18px; background: var(--cream); }
+.lk-qr img { width: min(56vw, 30svh, 230px); height: auto; aspect-ratio: 1; image-rendering: pixelated; }
+.lk-check { display: flex; align-items: center; gap: 12px; color: var(--ink); font: 600 18px/1.35 var(--ui); }
+.lk-check svg { flex: none; }
+.lk-guide a { text-decoration: underline; }
+.lk-guide p + p { margin-top: 6px; }
+
+/* ── старые страницы (чат поддержки, новости, FAQ, подарки) внутри нового вида ── */
+html.lake .lk-deep { min-height: 100dvh; background: var(--sky); }
+html.lake .lk-deep .app { max-width: 560px; }
+html.lake .lk-deep .lk-top { margin-bottom: 10px; }
+html.lake :is(.card, .glass, .panel, .group-card, .sheet) { border-radius: 0; background: var(--pine); border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+html.lake :is(.btn, .pill-btn, .cta, .input, .chip, .spec, .badge, .seg, .seg button, .dev-card, .dev-pill, .info-btn, .icon-btn, .callout, .term) { border-radius: 0; }
+html.lake .sheet { color: var(--cream); }
+html.lake .sheet::before { border-radius: 0; background: var(--cream); }
+html.lake .sheet-wrap { background: rgba(27, 16, 5, .6); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.lake .toast { border-radius: 0; background: var(--cream); color: var(--ink); }
+html.lake .toast.error { background: #8e2418; color: var(--cream); }
+
+.lk .tight .huge { font-size: min(30vw, 15svh, 120px); }
+@media (max-width: 380px) { .lk-price small, .lk-price s { display: block; margin: 5px 0 0; } }
+@media (max-width: 359px) { .lk-arrow { display: none; } }
+@media (max-height: 700px) { html.lake .cab-banner-body span { display: none; } html.lake .cab-banner { padding-top: 2px; padding-bottom: 2px; } }
+
+@supports (width: round(1.5px, 1px)) {
+  .lk-water, .lk-pet > div, .lk-splash { transform: translateY(round(var(--y), 1px)); }
+  .lk-pet.on > div { transform: translateY(var(--stand)); }
+}
+html.lake .sheet button:not([role=switch], .toggle), html.lake .lk-deep button:not([role=switch], .toggle), html.lake .bubble { border-radius: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lk, .lk * { animation: none !important; transition: none !important; }
+  .lk-splash { display: none; }
+}
+html.lake .lk-deep .icon-btn[aria-label="Назад"] { display: none; }

@@ -539,7 +539,7 @@ func (s *Server) publicBranding(ctx context.Context, b settings.Branding) map[st
 		"bg_mobile": orDefault(s.mediaURL(ctx, b.BgMobileFile), "/bg-default.webp"), "bg_desktop": s.mediaURL(ctx, b.BgDesktopFile),
 		"bg_fit": b.BgFit, "bg_opacity": b.BgOpacity,
 		"banner": s.mediaURL(ctx, b.BannerFile), "banner_link": b.BannerLink,
-		"login_text": b.LoginText, "effect": b.Effect,
+		"login_text": b.LoginText, "effect": b.Effect, "view": b.View,
 		"show_header": b.ShowHeader, "hero_space": b.HeroSpace, "bg_dim": b.BgDim,
 	}
 }

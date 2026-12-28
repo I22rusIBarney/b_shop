@@ -7,7 +7,7 @@ import { haptic, openLink } from '../lib/tg'
 import { Check, Close } from '../ui/icons'
 import { Spinner } from '../ui/kit'
 
-interface Status {
+export interface Status {
   id: string
   status: 'pending' | 'succeeded' | 'canceled' | 'refunded'
   applied: boolean

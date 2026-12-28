@@ -139,6 +139,18 @@ export function ready() {
   }
 }
 
+/** Colours of Telegram's own bars around the mini app. */
+export function barColors(top: string, bottom: string) {
+  const w = webApp()
+  try {
+    w?.setHeaderColor?.(top)
+    w?.setBackgroundColor?.(top)
+    w?.setBottomBarColor?.(bottom)
+  } catch {
+    /* old clients */
+  }
+}
+
 /** Use Telegram's native back control on a detail page; the app menu remains available in browsers. */
 export function showBackButton(onBack: () => void): () => void {
   const back = inTelegramClient() ? webApp()?.BackButton : undefined

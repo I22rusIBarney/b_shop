@@ -9,9 +9,11 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@fontsource/dela-gothic-one": "5.3.1",
     "@fontsource/golos-text": "5.2.6",
     "@fontsource/jetbrains-mono": "5.2.6",
     "@fontsource/nunito": "5.2.7",
+    "@fontsource/onest": "5.3.2",
     "@fontsource/unbounded": "5.2.6",
     "@kastov/cryptohapp": "1.1.2",
     "d3-geo": "^3.1.1",

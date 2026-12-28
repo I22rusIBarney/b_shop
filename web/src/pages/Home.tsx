@@ -392,11 +392,11 @@ function Devices({ sub, open, onClose, onChanged }: { sub: Subscription; open: b
   )
 }
 
-function defaultName(d: Device) {
+export function defaultName(d: Device) {
   return d.deviceModel || d.platform || 'Устройство'
 }
 
-function MoreDevices({ sub }: { sub: Subscription }) {
+export function MoreDevices({ sub }: { sub: Subscription }) {
   const offer = useLoad(() => get<DevicesOffer>(`/api/subscriptions/${sub.id}/extra-devices`), [sub.id])
   const [count, setCount] = useState(1)
   const [open, setOpen] = useState(false)

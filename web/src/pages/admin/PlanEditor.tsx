@@ -1,3 +1,4 @@
+import { art, planArts } from '../../lake/art'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { get, post, put, type Period, type Plan } from '../../lib/api'
@@ -16,7 +17,7 @@ const blank: Plan = {
   required_plan_id: null, max_per_customer: 0, traffic_limit_gb: 0, device_limit: 3, extra_devices_allowed: false,
   extra_device_price: 0, max_extra_devices: 0, rw_tag: '', rw_internal_squads: [], rw_external_squad: null,
   traffic_reset_strategy: 'MONTH', reset_traffic_on_buy: false, trial_days: 0,
-  traffic_topup_enabled: false, traffic_packages: [], traffic_reset_enabled: false, traffic_reset_price: 0, notice: '',
+  traffic_topup_enabled: false, traffic_packages: [], traffic_reset_enabled: false, traffic_reset_price: 0, notice: '', art: '',
   periods: [
     { id: 0, unit: 'month', amount: 1, price: 0, is_best: false },
     { id: 0, unit: 'month', amount: 3, price: 0, is_best: true },
@@ -96,6 +97,18 @@ export default function PlanEditor() {
           </Field>
           <Field label="Подписок на клиента" hint="0 — без ограничений">
             <input className="input num" type="number" min={0} value={p.max_per_customer} onChange={(e) => set('max_per_customer', Number(e.target.value))} />
+          </Field>
+          <Field label="Бобр тарифа" hint="Виден клиенту при выборе тарифа">
+            <div className="row">
+              <img src={art(p.art || 'float')} alt="" width={56} height={56} style={{ opacity: p.art ? 1 : 0.45 }} />
+              <select className="input grow" value={p.art} onChange={(e) => set('art', e.target.value)}>
+                {planArts.map(([k, label]) => (
+                  <option key={k} value={k}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </Field>
         </div>
         <Field label="Описание">

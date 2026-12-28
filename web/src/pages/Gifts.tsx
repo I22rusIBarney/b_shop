@@ -7,7 +7,7 @@ import { haptic, openLink } from '../lib/tg'
 import { Copy, Gift, Ticket, User } from '../ui/icons'
 import { ErrorBox, PageLoader, Sheet, copy, useAction, useLoad, useToast } from '../ui/kit'
 
-const giftLink = (code: string) => `${location.origin}/gifts?code=${encodeURIComponent(code)}`
+export const giftLink = (code: string) => `${location.origin}/gifts?code=${encodeURIComponent(code)}`
 
 /** Мои подарки (reference 3570): buy a gift, activate a code, list of bought gifts with code and link. */
 export default function Gifts() {

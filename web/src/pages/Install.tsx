@@ -45,7 +45,7 @@ interface RwConfig {
   svgLibrary?: Record<string, string>
   platforms: Record<string, RwPlatform>
 }
-interface Guide {
+export interface Guide {
   source: 'remnawave' | 'manual'
   config?: RwConfig
   error?: string
@@ -53,13 +53,13 @@ interface Guide {
 
 // ---- normalized guide ----
 
-interface GButton {
+export interface GButton {
   label: string
   kind: 'add' | 'open' | 'copy'
   link: string
   icon?: string
 }
-interface GStep {
+export interface GStep {
   title: string
   text: string
   icon?: string
@@ -67,12 +67,12 @@ interface GStep {
   fallback: 'download' | 'add' | 'check'
   buttons: GButton[]
 }
-interface GApp {
+export interface GApp {
   name: string
   featured: boolean
   steps: GStep[]
 }
-interface GPlatform {
+export interface GPlatform {
   key: string
   name: string
   icon?: string
@@ -90,7 +90,7 @@ const manualPlatforms: [string, string][] = [
 ]
 const stepColors = ['#8b5cf6', '#14b8a6', '#22c55e', '#f59e0b', '#3b82f6']
 
-function detect(): string {
+export function detect(): string {
   const tp = (window as any).Telegram?.WebApp?.platform as string | undefined
   if (tp === 'ios') return 'ios'
   if (tp === 'android' || tp === 'android_x') return 'android'
@@ -127,7 +127,7 @@ function fill(template: string, url: string, username: string): string {
   })
 }
 
-function fromRemnawave(rw: RwConfig, url: string, username: string): GPlatform[] {
+export function fromRemnawave(rw: RwConfig, url: string, username: string): GPlatform[] {
   const keys = platformOrder
     .filter((k) => rw.platforms[k]?.apps?.length)
     .concat(Object.keys(rw.platforms).filter((k) => !platformOrder.includes(k) && rw.platforms[k]?.apps?.length))
@@ -160,7 +160,7 @@ function fromRemnawave(rw: RwConfig, url: string, username: string): GPlatform[]
   })
 }
 
-function fromManual(apps: { platform: string; name: string; store_url: string; deep_link: string }[], url: string, username: string): GPlatform[] {
+export function fromManual(apps: { platform: string; name: string; store_url: string; deep_link: string }[], url: string, username: string): GPlatform[] {
   const deep = (t: string) => fill(t.replace('{url}', encodeURIComponent(url)).replace('{url_b64}', btoa(url)), url, username)
   return manualPlatforms.map(([key, name]) => {
     const list = apps.filter((a) => a.platform === key)
