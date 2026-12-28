@@ -118,8 +118,8 @@ html.lake .cab-banner-x { top: 0; right: 0; width: 44px; height: 44px; border: 0
 /* ── брёвна ── */
 .lk-logs { display: flex; flex-direction: column; gap: 11px; }
 .lk-log { position: relative; display: flex; align-items: center; gap: 12px; width: calc(100% - 7px); min-height: 68px; padding: 8px 20px 12px 46px;
-  /* /lake/log.png в масштабе 2: спил слева и скругление справа не тянутся, кора повторяется */
-  border: 0 solid transparent; border-image: url(/lake/log.png) 15 9 17 17 fill / 30px 18px 34px 34px round stretch;
+  /* /lake/log.png в пикселе бобров (4/3): спил слева и скругление справа не тянутся, кора повторяется */
+  border: 0 solid transparent; border-image: url(/lake/log.png?2) 23 13 25 26 fill / 30.667px 17.333px 33.333px 34.667px round stretch;
   background: none; color: var(--cream) !important; font: 400 15px/1.35 var(--ui); text-align: left; text-decoration: none !important; image-rendering: pixelated; }
 .lk-log:nth-child(3n + 1)::after { content: ''; position: absolute; right: 26px; top: -12px; width: 30px; height: 18px; background: url(/lake/sprig.png) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; pointer-events: none; }
 button.lk-log, a.lk-log { cursor: pointer; }
