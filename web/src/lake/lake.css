@@ -25,6 +25,8 @@ html.lake body { background: var(--sky); font-family: var(--ui); letter-spacing:
 html.lake { font-synthesis: none; }
 html.lake, html.lake body { height: 100%; overflow: hidden; }
 .lk-scroll { --sky: #0f4742; --end: var(--water); position: fixed; inset: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: none; background: linear-gradient(var(--sky) 50%, var(--end) 0); }
+/* Полоса под кнопками Telegram, чтобы текст при прокрутке не попадал под них. */
+.lk-scroll::before { content: ''; position: sticky; z-index: 3; top: 0; display: block; height: var(--top-inset); margin-bottom: calc(var(--top-inset) * -1); background: var(--sky); pointer-events: none; }
 .lk-scroll:has(> .lk.bad) { --sky: #8e2418; }
 .lk-scroll:has(> .lk > .lk-dry) { --end: #3b1d0c; }
 .lk-scroll:has(> .lk-deep) { --end: var(--sky); }
@@ -114,16 +116,19 @@ html.lake .cab-banner-x { top: 0; right: 0; width: 44px; height: 44px; border: 0
 .lk-pick { align-self: flex-start; }
 
 /* ── брёвна ── */
-.lk-logs { display: flex; flex-direction: column; gap: 13px; }
-.lk-log { display: flex; align-items: center; gap: 12px; width: calc(100% - 7px); min-height: 76px; padding: 8px 6px 8px 10px; border: solid transparent; border-width: 0 30px; border-image: url(/lake/log.webp) 0 80 fill / 0 32px stretch;
+.lk-logs { display: flex; flex-direction: column; gap: 11px; }
+.lk-log { position: relative; display: flex; align-items: center; gap: 12px; width: calc(100% - 7px); min-height: 68px; padding: 8px 20px 12px 46px;
+  /* /lake/log.png в масштабе 2: спил слева и скругление справа не тянутся, кора повторяется */
+  border: 0 solid transparent; border-image: url(/lake/log.png) 15 9 17 17 fill / 30px 18px 34px 34px round stretch;
   background: none; color: var(--cream) !important; font: 400 15px/1.35 var(--ui); text-align: left; text-decoration: none !important; image-rendering: pixelated; }
+.lk-log:nth-child(3n + 1)::after { content: ''; position: absolute; right: 26px; top: -12px; width: 30px; height: 18px; background: url(/lake/sprig.png) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; pointer-events: none; }
 button.lk-log, a.lk-log { cursor: pointer; }
 button.lk-log:active, a.lk-log:active { transform: translateY(3px); }
 .lk-log:nth-child(even) { margin-left: 7px; }
-.lk-log b { display: block; font-weight: 600; font-size: 18px; line-height: 1.25; overflow-wrap: anywhere; }
+.lk-log b { display: block; font-weight: 600; font-size: 18px; line-height: 1.22; overflow-wrap: anywhere; }
 .lk-log .t { flex: 1; min-width: 0; }
-.lk-log small { display: block; margin-top: 1px; font-size: 15px; color: #ffd9a8; }
-.lk-log > img { width: 52px; height: 52px; margin: 0 -8px 0 -6px; flex: none; }
+.lk-log small { display: block; font-size: 15px; line-height: 1.25; color: #ffd9a8; }
+.lk-log > img { width: 48px; height: 48px; margin: 0 -8px 0 -8px; flex: none; }
 .lk-free { min-height: 58px; display: grid; place-items: center; border: 3px dashed var(--ink); color: var(--ink); font-weight: 600; text-align: center; padding: 6px; }
 .lk-sw { width: 54px; height: 30px; flex: none; padding: 3px; background: var(--ink); display: flex; }
 .lk-sw::after { content: ''; width: 24px; height: 24px; background: var(--cream); transition: transform .15s; }
