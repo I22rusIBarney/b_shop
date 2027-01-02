@@ -3,7 +3,10 @@ package store
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 type Identity struct {
@@ -90,7 +93,8 @@ func PurgeExpired(ctx context.Context, db DB) error {
 	_, err := db.Exec(ctx, `
 		DELETE FROM sessions WHERE expires_at < now();
 		DELETE FROM email_codes WHERE expires_at < now() - interval '1 day';
-		DELETE FROM oauth_states WHERE created_at < now() - interval '1 hour';`)
+		DELETE FROM oauth_states WHERE created_at < now() - interval '1 hour';
+		DELETE FROM admin_log WHERE created_at < now() - interval '1 year';`)
 	return err
 }
 
@@ -114,13 +118,25 @@ func PutEmailCode(ctx context.Context, db DB, email string, hash []byte, ttl tim
 	return err
 }
 
-func BumpEmailAttempts(ctx context.Context, db DB, email string) error {
-	_, err := db.Exec(ctx, `UPDATE email_codes SET attempts=attempts+1 WHERE email=$1`, email)
-	return err
+// TryEmailCode spends one attempt and returns the hash to compare with; ErrNotFound: no live code or no attempts left.
+func TryEmailCode(ctx context.Context, db DB, email string, maxAttempts int) ([]byte, error) {
+	var hash []byte
+	err := db.QueryRow(ctx, `UPDATE email_codes SET attempts=attempts+1
+		WHERE email=$1 AND attempts < $2 AND expires_at > now() RETURNING code_hash`, email, maxAttempts).Scan(&hash)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return hash, err
 }
 
-func DeleteEmailCode(ctx context.Context, db DB, email string) error {
-	_, err := db.Exec(ctx, `DELETE FROM email_codes WHERE email=$1`, email)
+// UseEmailCode removes a matched code; false if a parallel request has already used it.
+func UseEmailCode(ctx context.Context, db DB, email string, hash []byte) (bool, error) {
+	tag, err := db.Exec(ctx, `DELETE FROM email_codes WHERE email=$1 AND code_hash=$2`, email, hash)
+	return tag.RowsAffected() == 1, err
+}
+
+func ClearCustomerEmail(ctx context.Context, db DB, customerID int64) error {
+	_, err := db.Exec(ctx, `UPDATE customers SET email=NULL WHERE id=$1`, customerID)
 	return err
 }
 
@@ -131,15 +147,38 @@ type OAuthState struct {
 	LinkTo    *int64    `db:"link_to"`
 	ReturnTo  string    `db:"return_to"`
 	CreatedAt time.Time `db:"created_at"`
+	// StartParam is the referral code the visitor came with.
+	StartParam string `db:"start_param"`
 }
 
 func PutOAuthState(ctx context.Context, db DB, st OAuthState) error {
-	_, err := db.Exec(ctx, `INSERT INTO oauth_states (state, provider, verifier, link_to, return_to) VALUES ($1,$2,$3,$4,$5)`,
-		st.State, st.Provider, st.Verifier, st.LinkTo, st.ReturnTo)
+	_, err := db.Exec(ctx, `INSERT INTO oauth_states (state, provider, verifier, link_to, return_to, start_param) VALUES ($1,$2,$3,$4,$5,$6)`,
+		st.State, st.Provider, st.Verifier, st.LinkTo, st.ReturnTo, st.StartParam)
 	return err
 }
 
 // TakeOAuthState returns and deletes a state created within the last 15 minutes.
 func TakeOAuthState(ctx context.Context, db DB, state string) (*OAuthState, error) {
 	return one[OAuthState](db.Query(ctx, `DELETE FROM oauth_states WHERE state=$1 AND created_at > now() - interval '15 minutes' RETURNING *`, state))
+}
+
+// Session is one signed-in browser or app. The token itself is never readable.
+type Session struct {
+	Provider  string    `db:"provider" json:"provider"`
+	UserAgent string    `db:"user_agent" json:"user_agent"`
+	IP        string    `db:"ip" json:"ip"`
+	CreatedAt time.Time `db:"created_at" json:"created_at"`
+	Current   bool      `db:"current" json:"current"`
+}
+
+func ListSessions(ctx context.Context, db DB, customerID int64, token string) ([]Session, error) {
+	return many[Session](db.Query(ctx, `SELECT provider, user_agent, ip, created_at, token_hash=$2 AS current FROM sessions
+		WHERE customer_id=$1 AND expires_at > now() ORDER BY current DESC, created_at DESC LIMIT 50`, customerID, HashToken(token)))
+}
+
+// DeleteSessions signs the customer out everywhere except the session of keepToken ("" = everywhere).
+func DeleteSessions(ctx context.Context, db DB, customerID int64, keepToken string) (int64, error) {
+	tag, err := db.Exec(ctx, `DELETE FROM sessions WHERE customer_id=$1 AND ($2 OR token_hash<>$3)`,
+		customerID, keepToken == "", HashToken(keepToken))
+	return tag.RowsAffected(), err
 }

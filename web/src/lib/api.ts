@@ -99,6 +99,8 @@ export interface Branding {
   show_header: boolean
   hero_space: number
   bg_dim: number
+  /** look of the customer cabinet */
+  view: 'lake' | 'classic'
 }
 
 export interface LinkItem {
@@ -224,6 +226,8 @@ export interface Plan {
   traffic_reset_enabled: boolean
   traffic_reset_price: number
   notice: string
+  /** beaver shown for the plan, empty = by price */
+  art: string
   created_at?: string
   periods: Period[]
 }
@@ -297,6 +301,7 @@ export interface Device {
 
 export interface Payment {
   id: string
+  withdrawn_at?: string | null
   customer_id: number
   subscription_id: number | null
   plan_id: number | null
@@ -380,6 +385,7 @@ export interface ChangeTarget {
   device_limit: number
   price_per_month: number
   quotes: ChangeQuote[] | null
+  art: string
   unavailable?: string
 }
 
@@ -394,6 +400,7 @@ export interface ChangeInfo {
   discount_percent: number
   penalty: number
   blocked?: string
+  art: string
   targets: ChangeTarget[]
 }
 
@@ -728,7 +735,7 @@ export interface Gift {
   plan_id: number | null
   title: string
   days: number
-  status: 'ready' | 'redeemed'
+  status: 'ready' | 'redeemed' | 'canceled'
   created_at: string
   redeemed_at: string | null
 }

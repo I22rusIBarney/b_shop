@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
-import { post, type Session } from '../lib/api'
+import { useEffect, useRef } from 'react'
+import { Navigate } from 'react-router-dom'
 import { useApp } from '../lib/app'
 import { Backdrop, Brand, HeroSpace } from '../ui/shell'
-import { Field, useAction } from '../ui/kit'
+import { Field } from '../ui/kit'
+import { useLogin } from '../lib/login'
 import { inTelegramClient, launchInfo, reopen } from '../lib/tg'
 
 declare global {
@@ -12,7 +12,7 @@ declare global {
   }
 }
 
-function TelegramWidget({ bot, onAuth }: { bot: string; onAuth: (u: Record<string, string | number>) => void }) {
+export function TelegramWidget({ bot, onAuth }: { bot: string; onAuth: (u: Record<string, string | number>) => void }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!ref.current || !bot) return
@@ -32,39 +32,10 @@ function TelegramWidget({ bot, onAuth }: { bot: string; onAuth: (u: Record<strin
 }
 
 export default function Login() {
-  const { config, me, signIn, tgError } = useApp()
-  const [params] = useSearchParams()
-  const nav = useNavigate()
-  const ret = params.get('return') || '/'
-  const [email, setEmail] = useState('')
-  const [code, setCode] = useState('')
-  const [step, setStep] = useState<'start' | 'code'>('start')
-  const { busy, run } = useAction()
+  const { config, me, tgError } = useApp()
+  const { ret, email, setEmail, code, setCode, step, setStep, busy, sendCode, verify, oauth, widget } = useLogin()
 
   if (me) return <Navigate to={ret} replace />
-
-  const done = async (s: Session) => {
-    await signIn(s)
-    nav(ret, { replace: true })
-  }
-
-  const sendCode = () =>
-    run(async () => {
-      await post('/api/auth/email/send', { email })
-      setStep('code')
-    })
-
-  const verify = () =>
-    run(async () => {
-      const s = await post<Session>('/api/auth/email/verify', { email, code })
-      await done(s)
-    })
-
-  const oauth = (provider: string) =>
-    run(async () => {
-      const r = await post<{ url: string }>(`/api/auth/oauth/${provider}/start`, { return_to: ret })
-      window.location.href = r.url
-    })
 
   const b = config.branding
   const tgClient = inTelegramClient()
@@ -98,7 +69,7 @@ export default function Login() {
 
           {!tgClient && config.auth.telegram && config.bot_username && (
             <div className="stack">
-              <TelegramWidget bot={config.bot_username} onAuth={(u) => run(async () => done(await post<Session>('/api/auth/telegram/widget', u)))} />
+              <TelegramWidget bot={config.bot_username} onAuth={widget} />
               <a className="btn secondary block" href={`https://t.me/${config.bot_username}`}>
                 Открыть бота в Telegram
               </a>

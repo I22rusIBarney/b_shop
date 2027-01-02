@@ -36,6 +36,7 @@ type All struct {
 	Geo      Geo      `json:"geo"`
 	Backups  Backups  `json:"backups"`
 	Health   Health   `json:"health"`
+	Guard    Guard    `json:"guard"`
 }
 
 func Defaults() All {
@@ -90,6 +91,7 @@ func Defaults() All {
 			PWAName:      "BobrGO",
 			PWAShortName: "BobrGO",
 			Effect:       "none",
+			View:         "classic",
 			HeroSpace:    290,
 			BgDim:        25,
 		},
@@ -391,6 +393,8 @@ type Branding struct {
 	PWAShortName  string `json:"pwa_short_name"`
 	PWAIconFile   string `json:"pwa_icon_file"`
 	Effect        string `json:"effect"` // none | snow | leaves | halloween
+	// View is the look of the customer cabinet: lake (water shows the days left) or classic.
+	View string `json:"view"`
 	// ShowHeader shows logo + name above the content; off when the background already carries the brand.
 	ShowHeader bool `json:"show_header"`
 	// HeroSpace leaves this many px empty at the top of the home and login screens so the background art shows.
@@ -432,6 +436,9 @@ func (b *Branding) Validate() error {
 	}
 	if b.BgFit != "contain" {
 		b.BgFit = "cover"
+	}
+	if b.View != "lake" {
+		b.View = "classic"
 	}
 	switch b.Effect {
 	case "none", "snow", "leaves", "halloween":

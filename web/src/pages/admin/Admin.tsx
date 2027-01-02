@@ -22,6 +22,7 @@ import Stats from './Stats'
 import Webhooks from './Webhooks'
 import Banners from './Banners'
 import ImportRWP from './ImportRWP'
+import Journal from './Journal'
 import { useBadges } from '../../lib/badges'
 import { Backdrop } from '../../ui/shell'
 
@@ -79,6 +80,8 @@ const groups: Group[] = [
     title: 'Безопасность',
     items: [
       { to: '/admin/settings/auth', label: 'Вход и почта', icon: Fingerprint },
+      { to: '/admin/log', label: 'Журнал', icon: List },
+      { to: '/admin/settings/guard', label: 'Страж подписок', icon: Users },
       { to: '/admin/settings/backups', label: 'Резервные копии', icon: Shield },
       { to: '/admin/settings/health', label: 'Health Check', icon: Bolt },
     ],
@@ -232,6 +235,7 @@ export default function Admin() {
           <Route path="automations" element={<Automations />} />
           <Route path="notifications" element={<Notifications />} />
           <Route path="webhooks" element={<Webhooks />} />
+          <Route path="log" element={<Journal />} />
           <Route path="import" element={<ImportRWP />} />
           <Route path="settings/:section" element={<SettingsPage />} />
           <Route path="settings" element={<Navigate to="/admin/settings/general" replace />} />

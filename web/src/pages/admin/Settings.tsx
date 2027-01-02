@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { get, post, put, type Plan } from '../../lib/api'
 import { dateTime } from '../../lib/format'
+import { GuardList } from './Guard'
 import { Close, Plus, Trash } from '../../ui/icons'
 import { ErrorBox, Field, Spinner, Toggle, useAction, useLoad } from '../../ui/kit'
 
@@ -17,7 +18,7 @@ interface SectionSpec {
   /** label of the test button (default «Проверить подключение») */
   testLabel?: string
   fields: FieldSpec[]
-  custom?: 'tiers' | 'links' | 'apps' | 'channels' | 'backups' | 'health'
+  custom?: 'tiers' | 'links' | 'apps' | 'channels' | 'backups' | 'health' | 'guard'
 }
 
 const pages: Record<string, { title: string; sections: SectionSpec[] }> = {
@@ -289,6 +290,23 @@ const pages: Record<string, { title: string; sections: SectionSpec[] }> = {
       },
     ],
   },
+  guard: {
+    title: 'Страж подписок',
+    sections: [
+      {
+        key: 'guard',
+        title: 'Связь с BobrNet',
+        about: 'Страж в BobrNet ищет тех, кто пользуется сверх лимита или перепродаёт подписку. Магазин показывает его выводы здесь и в карточке клиента, сам ничего не отключает. Код: BobrNet → «Страж» → группа → «Для магазина» → «Создать код».',
+        test: 'guard',
+        custom: 'guard',
+        fields: [
+          { k: 'enabled', label: 'Показывать выводы Стража', type: 'bool' },
+          { k: 'key', label: 'Код подключения', hint: 'Вставьте код целиком, адрес подставится сам', type: 'secret' },
+          { k: 'url', label: 'Адрес BobrNet', type: 'text' },
+        ],
+      },
+    ],
+  },
   health: {
     title: 'Health Check',
     sections: [
@@ -397,6 +415,11 @@ function HealthStatus() {
   )
 }
 
+/** Для журнала: человеческие названия раздела и поля. */
+const allSections = () => Object.values(pages).flatMap((p) => p.sections)
+export const settingTitle = (key: string) => allSections().find((s) => s.key === key)?.title || ({ branding: 'Оформление', notifications: 'Уведомления', webhooks: 'Webhooks', geo: 'География' } as Record<string, string>)[key] || key
+export const settingLabel = (section: string, key: string) => allSections().find((s) => s.key === section)?.fields.find((f) => f.k === key)?.label
+
 function BackupRuns() {
   const data = useLoad(() => get<{ runs: BackupRunRow[]; admins: number }>('/api/admin/backups'))
   if (!data.data) return null
@@ -480,7 +503,11 @@ function SectionForm({ spec }: { spec: SectionSpec }) {
         <Spinner />
       </div>
     )
-  const set = (k: string, val: any) => setV({ ...v, [k]: val })
+  const set = (k: string, val: any) => {
+    // Код из BobrNet — это «адрес#ключ»: раскладываем по полям и сразу включаем.
+    const code = spec.key === 'guard' && typeof val === 'string' ? /^\s*(https:\/\/[^\s#]+)#(\S+)\s*$/.exec(val) : null
+    setV(code ? { ...v, url: code[1], key: code[2], enabled: true } : { ...v, [k]: val })
+  }
   const dirty = JSON.stringify(v) !== JSON.stringify(data.data)
 
   const save = () =>
@@ -578,6 +605,7 @@ function SectionForm({ spec }: { spec: SectionSpec }) {
       {spec.custom === 'links' && <LinksEditor value={v.items || []} onChange={(t) => set('items', t)} />}
       {spec.custom === 'channels' && <ChannelsEditor value={v.items || []} onChange={(t) => set('items', t)} />}
       {spec.custom === 'backups' && <BackupRuns key={test?.message} />}
+      {spec.custom === 'guard' && <GuardList key={(test?.message || '') + String(data.data?.enabled)} />}
       {spec.custom === 'health' && <HealthStatus key={test?.message} />}
       {spec.custom === 'apps' && v.source === 'manual' && <AppsEditor value={v.apps || []} onChange={(t) => set('apps', t)} />}
 

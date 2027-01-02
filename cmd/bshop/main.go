@@ -161,6 +161,9 @@ func importRWP(ctx context.Context, svc *service.Service, dst *pgxpool.Pool, arg
 		return nil
 	}
 	fmt.Println("\nДанные перенесены.")
+	if n := svc.PauseAutopayAfterImport(ctx); n > 0 {
+		fmt.Println(service.AutopayPausedNote(n))
+	}
 	if *noSync || svc.Cfg.RemnawaveURL == "" {
 		return nil
 	}

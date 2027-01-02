@@ -53,3 +53,14 @@ func FindCustomerExact(ctx context.Context, db DB, q string) (*Customer, error) 
 		OR ($1 ~ '^[A-Za-z0-9_]{4,32}$' AND $1 !~ '^[0-9]+$' AND lower(username) = lower($1))
 	) LIMIT 1`, q))
 }
+
+// CancelGiftOf withdraws an unused gift code whose payment was refunded.
+func CancelGiftOf(ctx context.Context, db DB, paymentID uuid.UUID) error {
+	_, err := db.Exec(ctx, `UPDATE gifts SET status='canceled' WHERE payment_id=$1 AND status='ready'`, paymentID)
+	return err
+}
+
+// GiftOf is the gift bought with a payment.
+func GiftOf(ctx context.Context, db DB, paymentID uuid.UUID) (*Gift, error) {
+	return one[Gift](db.Query(ctx, `SELECT * FROM gifts WHERE payment_id=$1`, paymentID))
+}

@@ -56,6 +56,7 @@ type ChangeTarget struct {
 	PricePerMonth  int64         `json:"price_per_month"`
 	Quotes         []ChangeQuote `json:"quotes"`
 	Unavailable    string        `json:"unavailable,omitempty"`
+	Art            string        `json:"art"`
 }
 
 type ChangeInfo struct {
@@ -70,6 +71,7 @@ type ChangeInfo struct {
 	Penalty         int            `json:"penalty"`           // % taken from the value of the remaining days
 	Blocked         string         `json:"blocked,omitempty"` // daily limit reached
 	Targets         []ChangeTarget `json:"targets"`
+	Art             string         `json:"art"` // of the current plan
 }
 
 // changeLimitReached explains why the customer cannot change plans right now ("" = can).
@@ -158,6 +160,9 @@ func (s *Service) targetProblem(ctx context.Context, c *store.Customer, cur, p *
 		}
 	}
 	if p.RequiredPlanID != nil {
+		if need, err := store.GetPlan(ctx, s.Store.Pool, *p.RequiredPlanID); err == nil {
+			return "доступен только вместе с тарифом «" + need.Name + "»"
+		}
 		return "требуется другой тариф"
 	}
 	return ""
@@ -175,9 +180,10 @@ func (s *Service) ChangeOptions(ctx context.Context, c *store.Customer, subID in
 		return nil, err
 	}
 	days := daysLeft(sub.ExpiresAt)
+	pics := planPictures(plans, dim)
 	info := &ChangeInfo{SubscriptionID: sub.ID, PlanID: cur.ID, PlanName: cur.Name, TrafficLimitGB: cur.TrafficLimitGB,
-		DeviceLimit: cur.DeviceLimit, PricePerMonth: personalPlan(cur, c).MonthlyPrice(dim), DaysLeft: days,
-		DiscountPercent: c.PersonalDiscount, Penalty: s.set().General.PlanChangePenalty, Targets: []ChangeTarget{}}
+		DeviceLimit: cur.DeviceLimit, PricePerMonth: applyDiscount(personalPlan(cur, c).MonthlyPrice(dim), c.PersonalDiscount), DaysLeft: days,
+		DiscountPercent: c.PersonalDiscount, Penalty: s.set().General.PlanChangePenalty, Targets: []ChangeTarget{}, Art: pics[cur.ID]}
 	if info.Blocked, err = s.changeLimitReached(ctx, s.Store.Pool, c.ID); err != nil {
 		return nil, err
 	}
@@ -189,7 +195,7 @@ func (s *Service) ChangeOptions(ctx context.Context, c *store.Customer, subID in
 		}
 		t := ChangeTarget{PlanID: p.ID, Name: p.Name, Description: p.Description, Features: p.Features,
 			TrafficLimitGB: p.TrafficLimitGB, DeviceLimit: p.DeviceLimit,
-			PricePerMonth: applyDiscount(personalPlan(p, c).MonthlyPrice(dim), c.PersonalDiscount), Unavailable: problem}
+			PricePerMonth: applyDiscount(personalPlan(p, c).MonthlyPrice(dim), c.PersonalDiscount), Unavailable: problem, Art: pics[p.ID]}
 		if problem == "" {
 			t.Quotes = changeQuotes(personalPlan(cur, c), personalPlan(p, c), days, dim, c.PersonalDiscount, s.set().General.PlanChangePenalty)
 			if len(t.Quotes) == 0 {
@@ -312,10 +318,6 @@ func changeKind(m string) string {
 	return map[string]string{"upgrade": "Апгрейд", "convert": "Конвертация дней", "downgrade": "Даунгрейд", "admin": "Смена администратором"}[m]
 }
 
-func modeName(m string) string {
-	return map[string]string{"upgrade": "доплата", "convert": "конвертация", "downgrade": "понижение", "admin": "админ"}[m]
-}
-
 // switchPlan moves a subscription to another plan with the given expiry and re-applies plan limits in the panel.
 func (s *Service) switchPlan(ctx context.Context, db store.DB, c *store.Customer, sub *store.Subscription, plan *store.Plan, expire time.Time, username string) error {
 	if !plan.ExtraDevicesAllowed {
@@ -326,15 +328,20 @@ func (s *Service) switchPlan(ctx context.Context, db store.DB, c *store.Customer
 	return s.provisionExtendTo(ctx, db, c, sub, Grant{Plan: plan, Kind: sub.Kind, Username: username}, expire)
 }
 
-// addExtraDevices raises the device limit of a subscription by n bought slots.
-func (s *Service) addExtraDevices(ctx context.Context, db store.DB, sub *store.Subscription, n int) error {
+// addExtraDevices raises the device limit of a subscription by n bought slots; until is its expiry after that.
+func (s *Service) addExtraDevices(ctx context.Context, db store.DB, sub *store.Subscription, n int, until time.Time) error {
 	sub.ExtraDevices += n
 	if sub.RWUserID != nil {
 		limit := sub.TotalDevices()
-		if _, err := s.Panel.UpdateUser(ctx, remnawave.UpdateUser{ID: *sub.RWUserID, HwidDeviceLimit: &limit}); err != nil {
+		up := remnawave.UpdateUser{ID: *sub.RWUserID, HwidDeviceLimit: &limit}
+		if !until.Equal(sub.ExpiresAt) {
+			up.ExpireAt = &until
+		}
+		if _, err := s.Panel.UpdateUser(ctx, up); err != nil {
 			return fmt.Errorf("панель: %w", err)
 		}
 	}
+	sub.ExpiresAt = until
 	return store.UpdateSubscription(ctx, db, sub)
 }
 

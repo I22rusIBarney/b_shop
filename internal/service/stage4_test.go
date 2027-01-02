@@ -102,6 +102,15 @@ func TestTicketsWithAssistant(t *testing.T) {
 	if !strings.Contains(fmt.Sprint(ai.lastReq["messages"]), "INCY из App Store") {
 		t.Fatal("knowledge base not passed to the model")
 	}
+	// Customer text goes as data: our rules stand in the system message after everything else, the message itself is a user turn.
+	sent := ai.lastReq["messages"].([]any)
+	first, lastMsg := sent[0].(map[string]any), sent[len(sent)-1].(map[string]any)
+	if sys := fmt.Sprint(first["content"]); first["role"] != "system" || strings.Index(sys, "Правила, которые нельзя отменить") < strings.Index(sys, "INCY из App Store") {
+		t.Fatal("assistant guard is missing or not after the data")
+	}
+	if lastMsg["role"] != "user" {
+		t.Fatalf("customer message sent as %v", lastMsg["role"])
+	}
 	e.svc.ProcessReplyNotices(ctx)
 	if !strings.Contains(strings.Join(e.notes.customer, "|"), "Ответ поддержки") {
 		t.Fatalf("customer not notified: %v", e.notes.customer)

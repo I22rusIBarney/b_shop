@@ -36,7 +36,9 @@ func TestAutoTopup(t *testing.T) {
 		e.panel.mu.Unlock()
 	}
 	limit := func() int64 { u, _ := e.panel.GetUser(ctx, *sub.RWUserID); return u.TrafficLimitBytes >> 30 }
-	retry := func() { _, _ = e.pool.Exec(ctx, `UPDATE subscriptions SET auto_topup_last_try=NULL WHERE id=$1`, subID) }
+	retry := func() {
+		_, _ = e.pool.Exec(ctx, `UPDATE subscriptions SET auto_topup_last_try=NULL WHERE id=$1`, subID)
+	}
 
 	// 80% used: nothing happens.
 	setUsed(40)

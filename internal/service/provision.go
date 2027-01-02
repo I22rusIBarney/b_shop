@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"bshop/internal/remnawave"
@@ -46,10 +47,20 @@ func (s *Service) panelDescription(c *store.Customer) string {
 	return d
 }
 
+func sameID(a, b *int64) bool {
+	return (a == nil && b == nil) || (a != nil && b != nil && *a == *b)
+}
+
 // createPanelUser creates (or finds, on retry) the panel user for a new subscription.
 func (s *Service) createPanelUser(ctx context.Context, c *store.Customer, g Grant, expire time.Time, devices int) (*remnawave.User, error) {
 	if u, err := s.Panel.GetUserByUsername(ctx, g.Username); err == nil {
-		return u, nil
+		// Ours only if a previous attempt has just made it for this very customer. Customer numbers repeat after a
+		// reinstall or an import, and two shops may share one panel: a stranger's subscription must not be handed over.
+		if time.Since(u.CreatedAt) < 48*time.Hour && u.Description != nil && *u.Description == s.panelDescription(c) &&
+			sameID(u.TelegramID, c.TelegramID) {
+			return u, nil
+		}
+		g.Username += "_" + strings.ToLower(store.RandomCode(5))
 	} else if !errors.Is(err, remnawave.ErrNotFound) {
 		return nil, err
 	}
@@ -162,13 +173,8 @@ func (s *Service) provisionNew(ctx context.Context, db store.DB, c *store.Custom
 	return sub, nil
 }
 
-// provisionExtend adds days to an existing subscription and re-applies its plan.
-// If the panel user disappeared it is recreated.
-func (s *Service) provisionExtend(ctx context.Context, db store.DB, c *store.Customer, sub *store.Subscription, g Grant) error {
-	return s.provisionExtendTo(ctx, db, c, sub, g, newExpire(sub.ExpiresAt, g.Days))
-}
-
 // provisionExtendTo sets the plan and an exact expiry on an existing subscription.
+// If the panel user disappeared it is recreated.
 func (s *Service) provisionExtendTo(ctx context.Context, db store.DB, c *store.Customer, sub *store.Subscription, g Grant, expire time.Time) error {
 	sub.ExtraDevices += g.ExtraDevices
 	planID := g.Plan.ID

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"net/http"
 	"sync"
 	"time"
 
@@ -49,6 +50,7 @@ type PaymentGateway interface {
 	CreatePayment(ctx context.Context, idemKey string, in yookassa.CreatePayment) (*yookassa.Payment, error)
 	GetPayment(ctx context.Context, id string) (*yookassa.Payment, error)
 	GetRefund(ctx context.Context, id string) (*yookassa.Refund, error)
+	CreateRefund(ctx context.Context, idemKey, paymentID string, amount yookassa.Amount) (*yookassa.Refund, error)
 	ListPayments(ctx context.Context, status string, from, to time.Time, cursor string) (*yookassa.PaymentList, error)
 }
 
@@ -97,6 +99,9 @@ type Service struct {
 	Photos PhotoFetcher
 	// Telegram pings the Bot API for the health check; nil without a bot.
 	Telegram TelegramPinger
+	// GuardClient replaces the HTTP client for BobrNet in tests.
+	GuardClient *http.Client
+	guard       guardCache
 	// HealthChecksOverride replaces the component list in tests; HealthClock the time source.
 	HealthChecksOverride []HealthCheck
 	HealthClock          func() time.Time

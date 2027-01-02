@@ -12,18 +12,23 @@ export function safeHTML(html: string) {
   return DOMPurify.sanitize(html.replace(/\n/g, '<br>'), { ALLOWED_TAGS: tags, ALLOWED_ATTR: ['href'] })
 }
 
+/** Ссылка из новости: внутри кабинета переходим, наружу открываем. */
+export function useNewsLink() {
+  const nav = useNavigate()
+  return (url: string) => {
+    if (/^\/(?![/\\])/.test(url)) nav(url)
+    else if (url.startsWith(location.origin + '/')) nav(url.slice(location.origin.length))
+    else openLink(url)
+  }
+}
+
 export default function News() {
   const nav = useNavigate()
+  const go = useNewsLink()
   const news = useLoad(() => get<NewsItem[]>('/api/news'))
   if (news.loading && !news.data) return <PageLoader />
   if (news.error) return <ErrorBox text={news.error} retry={news.reload} />
   const items = news.data || []
-
-  const go = (url: string) => {
-    if (url.startsWith('/')) nav(url)
-    else if (url.startsWith(location.origin)) nav(url.slice(location.origin.length) || '/')
-    else openLink(url)
-  }
 
   return (
     <div className="stack lg">

@@ -52,6 +52,10 @@ type Payment struct {
 	MarkupPercent int `db:"markup_percent" json:"markup_percent"`
 	// CommissionAmount is the cashier commission added on top (included in Amount).
 	CommissionAmount int64 `db:"commission_amount" json:"commission_amount"`
+	// PricedDevices is how many extra device slots a renewal price covers (nil for other operations and old orders).
+	PricedDevices *int `db:"priced_devices" json:"-"`
+	// WithdrawnAt: an admin took the purchase back (days, slots or the gift code).
+	WithdrawnAt *time.Time `db:"withdrawn_at" json:"withdrawn_at,omitempty"`
 }
 
 // Public is the payment as its customer may see it: no payment link (only shown on creation),
@@ -81,11 +85,11 @@ func LastPaidPeriod(ctx context.Context, db DB, subID int64) (*int64, error) {
 func InsertPayment(ctx context.Context, db DB, p *Payment) error {
 	return db.QueryRow(ctx, `INSERT INTO payments (customer_id, subscription_id, plan_id, period_id, operation, title, days,
 		months, extra_devices, amount, base_amount, discount_percent, promo_code, provider, method, save_method, from_plan_id, autopay, recipient_id, traffic_gb,
-		markup_percent, commission_amount)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22) RETURNING id, status, created_at`,
+		markup_percent, commission_amount, priced_devices)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23) RETURNING id, status, created_at`,
 		p.CustomerID, p.SubscriptionID, p.PlanID, p.PeriodID, p.Operation, p.Title, p.Days, p.Months, p.ExtraDevices,
 		p.Amount, p.BaseAmount, p.DiscountPercent, p.PromoCode, p.Provider, p.Method, p.SaveMethod, p.FromPlanID, p.Autopay, p.RecipientID, p.TrafficGB,
-		p.MarkupPercent, p.CommissionAmount).
+		p.MarkupPercent, p.CommissionAmount, p.PricedDevices).
 		Scan(&p.ID, &p.Status, &p.CreatedAt)
 }
 
@@ -315,4 +319,9 @@ func PaidPurchases(ctx context.Context, db DB, customerID int64) (int, error) {
 	var n int
 	err := db.QueryRow(ctx, `SELECT count(*) FROM payments WHERE customer_id=$1 AND status='succeeded' AND applied_at IS NOT NULL`, customerID).Scan(&n)
 	return n, err
+}
+
+func MarkWithdrawn(ctx context.Context, db DB, id uuid.UUID) error {
+	_, err := db.Exec(ctx, `UPDATE payments SET withdrawn_at=now() WHERE id=$1`, id)
+	return err
 }

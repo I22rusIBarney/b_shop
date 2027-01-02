@@ -7,7 +7,7 @@ import { haptic, openLink } from '../lib/tg'
 import { Copy, Gift, Ticket, User } from '../ui/icons'
 import { ErrorBox, PageLoader, Sheet, copy, useAction, useLoad, useToast } from '../ui/kit'
 
-const giftLink = (code: string) => `${location.origin}/gifts?code=${encodeURIComponent(code)}`
+export const giftLink = (code: string) => `${location.origin}/gifts?code=${encodeURIComponent(code)}`
 
 /** Мои подарки (reference 3570): buy a gift, activate a code, list of bought gifts with code and link. */
 export default function Gifts() {
@@ -110,7 +110,7 @@ function GiftCard({ g }: { g: GiftItem }) {
     <div className={ready ? 'card stack gift-card' : 'card stack gift-card used'}>
       <div className="spread">
         <b>{g.title}</b>
-        <span className={ready ? 'badge accent' : 'badge'}>{ready ? 'Не активирован' : 'Активирован'}</span>
+        <span className={ready ? 'badge accent' : 'badge'}>{ready ? 'Не активирован' : g.status === 'canceled' ? 'Отменён' : 'Активирован'}</span>
       </div>
       <div className="small muted">
         {g.days} {plural(g.days, 'день', 'дня', 'дней')} · куплен {date(g.created_at)}

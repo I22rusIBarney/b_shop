@@ -193,6 +193,21 @@ func (s *Service) ChargeAutopayNow(ctx context.Context, subID int64) error {
 func (s *Service) chargeAutopay(ctx context.Context, sub *store.Subscription) error {
 	unlock := s.lock(fmt.Sprintf("autopay:%d", sub.ID))
 	defer unlock()
+	// The list was read a while ago: the customer may have renewed or switched autopay off, or the admin button
+	// may have just charged this subscription.
+	fresh, err := store.GetSubscription(ctx, s.Store.Pool, sub.ID)
+	if err != nil {
+		return err
+	}
+	if !fresh.Autopay || fresh.AutopayMethodID == nil || !fresh.ExpiresAt.Equal(sub.ExpiresAt) {
+		return nil
+	}
+	if pending, err := store.HasPendingPayment(ctx, s.Store.Pool, sub.ID, "autopay"); err != nil {
+		return err
+	} else if pending {
+		return userErr("предыдущее списание ещё обрабатывается")
+	}
+	sub = fresh
 	if err := store.MarkAutopayTry(ctx, s.Store.Pool, sub.ID); err != nil {
 		return err
 	}
@@ -217,9 +232,10 @@ func (s *Service) chargeAutopay(ctx context.Context, sub *store.Subscription) er
 		return err
 	}
 	dim := s.set().General.DaysInMonth
+	priced := sub.ExtraDevices
 	p := &store.Payment{CustomerID: c.ID, SubscriptionID: &sub.ID, PlanID: &plan.ID, PeriodID: &per.ID, Operation: "autopay",
 		Title: plan.Name, Days: per.Days(dim), Months: per.Months(dim), Amount: amount, BaseAmount: base,
-		DiscountPercent: c.PersonalDiscount, MarkupPercent: c.PersonalMarkup, Provider: "yookassa", Method: method.Provider, Autopay: true}
+		DiscountPercent: c.PersonalDiscount, MarkupPercent: c.PersonalMarkup, Provider: "yookassa", Method: method.Provider, Autopay: true, PricedDevices: &priced}
 	if amount == 0 {
 		return s.applyFree(ctx, p)
 	}

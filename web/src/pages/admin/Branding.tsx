@@ -30,6 +30,7 @@ interface B {
   show_header: boolean
   hero_space: number
   bg_dim: number
+  view: string
 }
 
 const colorFields: [keyof B, string][] = [
@@ -223,6 +224,16 @@ export default function BrandingPage() {
 
       <div className="row" style={{ alignItems: 'flex-start', gap: 24, flexWrap: 'wrap' }}>
         <div className="stack lg grow" style={{ minWidth: 300, maxWidth: 640 }}>
+          <section className="card stack">
+            <h3>Вид кабинета</h3>
+            <Field label="Что видит клиент" hint="В «Озере» цвета, фон и карточки ниже не используются: у него своё оформление">
+              <select className="input" value={b.view || 'classic'} onChange={(e) => set('view', e.target.value)}>
+                <option value="lake">Озеро с бобрами</option>
+                <option value="classic">Прежний, с карточками</option>
+              </select>
+            </Field>
+          </section>
+
           <section className="card stack">
             <h3>Название и логотип</h3>
             <div className="form-grid">

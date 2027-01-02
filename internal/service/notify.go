@@ -31,9 +31,6 @@ type EventInfo struct {
 	Vars     []string `json:"vars"`
 }
 
-// Common variables available in every template that has a customer; {time} is in every template.
-var customerVars = []string{"user", "name", "username", "tg_id", "email", "customer_id", "time"}
-
 // AdminEvents is the catalog of admin notifications. Templates are Telegram HTML; values are escaped.
 var AdminEvents = []EventInfo{
 	{"new_customer", "Новый пользователь", "Клиенты", "🆕 <b>Новый пользователь</b>\n\n👤 Пользователь: {user}{via}\n🕐 Время события: {time}", []string{"via"}},

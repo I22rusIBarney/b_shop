@@ -126,6 +126,7 @@ func (s *Service) LookupRecipient(ctx context.Context, c *store.Customer, query 
 
 // BuyForOther: the payer pays, the recipient gets a new subscription (operation buy_for).
 func (s *Service) BuyForOther(ctx context.Context, c *store.Customer, req GiftRequest) (*BuyResult, error) {
+	defer s.lock(fmt.Sprintf("buy:%d", c.ID))()
 	rcpt, err := s.FindRecipient(ctx, c, req.Recipient)
 	if err != nil {
 		return nil, err
@@ -151,6 +152,7 @@ func (s *Service) BuyGift(ctx context.Context, c *store.Customer, req GiftReques
 	if err != nil {
 		return nil, err
 	}
+	defer s.lock(fmt.Sprintf("buy:%d", c.ID))()
 	return s.startPayment(ctx, c, s.giftPayment(ctx, c, plan, per, "gift", req.Method), req.ReturnURL)
 }
 
@@ -203,6 +205,9 @@ func (s *Service) RedeemGift(ctx context.Context, c *store.Customer, code string
 		}
 		if err != nil {
 			return err
+		}
+		if gift.Status == "canceled" {
+			return userErr("этот подарок отменён: деньги за него вернули покупателю")
 		}
 		if gift.Status != "ready" {
 			return userErr("этот подарок уже активирован")
