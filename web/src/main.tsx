@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import './styles.css'
 import { AppProvider, useApp } from './lib/app'
-import { keepRef } from './lib/tg'
+import { installHaptics, keepRef } from './lib/tg'
 import { PageLoader, ToastProvider } from './ui/kit'
 import { ClientShell } from './ui/shell'
 import Login from './pages/Login'
@@ -142,6 +142,7 @@ function Pages() {
 }
 
 keepRef()
+installHaptics()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ToastProvider>

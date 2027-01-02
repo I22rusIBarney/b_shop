@@ -241,13 +241,45 @@ export function openAppLink(url: string): Promise<boolean> {
   )
 }
 
-export function haptic(kind: 'success' | 'error' | 'light' = 'light') {
+let hapticAt = 0
+let hapticLast = ''
+let hapticSoft = 0
+
+/** success | error | warning — итог действия, light — нажатие, select — выбор. Работает только внутри Telegram. */
+export function haptic(kind: 'success' | 'error' | 'warning' | 'light' | 'select' = 'light') {
+  window.clearTimeout(hapticSoft)
+  const now = Date.now()
+  // действие и его всплывающее сообщение сообщают об одном итоге — вибрируем один раз
+  const again = kind === hapticLast && now - hapticAt < 150 && kind !== 'select' && kind !== 'light'
+  hapticAt = now
+  hapticLast = kind
+  if (again) return
   const h = webApp()?.HapticFeedback
   if (!h) return
   try {
     if (kind === 'light') h.impactOccurred('light')
+    else if (kind === 'select') h.selectionChanged()
     else h.notificationOccurred(kind)
   } catch {
     /* ignore */
   }
+}
+
+/** Отклик на кнопки, вкладки и переключатели всего приложения. Ждёт мгновение: если действие сразу ответило само, двух подряд не будет. */
+export function installHaptics() {
+  const soft = (kind: 'light' | 'select') => {
+    window.clearTimeout(hapticSoft)
+    hapticSoft = window.setTimeout(() => {
+      if (Date.now() - hapticAt > 80) haptic(kind)
+    }, 0)
+  }
+  document.addEventListener('click', (e) => {
+    const b = (e.target as Element | null)?.closest?.('button, a, [role="button"]')
+    if (!b || (b as HTMLButtonElement).disabled) return
+    if (b.matches('nav button, nav a, [aria-pressed], [role="tab"], [role="radio"], [role="switch"]')) soft('select')
+    else if (b.matches('.btn, .pill-btn, .lk-btn, .lk-log, .inst-btn, .cta, .icon-btn, .tool-btn, .send-btn, .lk-step button, .menu-row, .nav-row')) soft('light')
+  }, true)
+  document.addEventListener('change', (e) => {
+    if ((e.target as Element | null)?.matches?.('input[type="checkbox"], input[type="radio"], select')) soft('select')
+  }, true)
 }

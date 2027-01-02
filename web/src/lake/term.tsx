@@ -54,7 +54,7 @@ export function Term({ plan, sub, back }: { plan: CatalogPlan; sub?: Subscriptio
   const near = (f: number) => (n < 2 ? 0 : Math.max(0, Math.min(n - 1, Math.round(f * (n - 1)))))
   const choose = (k: number) => {
     if (offers[k] && offers[k].period_id !== id) {
-      haptic('light')
+      haptic('select')
       setID(offers[k].period_id)
     }
   }

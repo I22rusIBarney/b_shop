@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { haptic } from '../lib/tg'
 import { Close } from './icons'
 
 export function Spinner({ large }: { large?: boolean }) {
@@ -76,6 +77,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback((text: string, error?: boolean) => {
     window.clearTimeout(timer.current)
     setMsg({ text, error, id: Date.now() })
+    haptic(error ? 'error' : 'success')
     timer.current = window.setTimeout(() => setMsg(null), error ? 5000 : 2500)
   }, [])
   return (
